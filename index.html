@@ -85,49 +85,35 @@
       cells.forEach(c => c.classList.remove("eaten"));
     }
 
-    // ---- chocolate snap: instant "ts" crack + main crunch ~800ms later ----
+    // ---- crunch sound: whole pre-recorded sample, played 800ms after the click ----
+    const DELAY = 0.8; // seconds between click and sound
+    let crunchBuffers = [];
+    let crunchIdx = 0;
     function ensureAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-    }
-    function noiseBuffer(dur) {
-      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) {
-        const env = Math.pow(1 - i / data.length, 2.5); // sharp attack, fast decay
-        data[i] = (Math.random() * 2 - 1) * env;
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // preload the three crunch WAVs so the first click is instant
+        for (let i = 1; i <= 3; i++) {
+          fetch("/sounds/crunch-" + i + ".wav")
+            .then(r => r.arrayBuffer())
+            .then(ab => audioCtx.decodeAudioData(ab))
+            .then(buf => { if (crunchBuffers.length === i - 1) crunchBuffers.push(buf); })
+            .catch(e => console.log("crunch sample load failed", i, e));
+        }
       }
-      return buf;
+      if (audioCtx.state === "suspended") audioCtx.resume();
     }
     function crunch() {
       ensureAudio();
-      const t0 = audioCtx.currentTime;
-
-      // 1) the "ts" crack: very short, high, crisp transient right on the click
-      const ts = audioCtx.createBufferSource();
-      ts.buffer = noiseBuffer(0.045);
-      const hp = audioCtx.createBiquadFilter();
-      hp.type = "highpass";
-      hp.frequency.value = 5200; // the bright, dry "ts"
-      const tsGain = audioCtx.createGain();
-      tsGain.gain.setValueAtTime(0.65, t0);
-      ts.connect(hp); hp.connect(tsGain); tsGain.connect(audioCtx.destination);
-      ts.start(t0);
-
-      // 2) the main crunchy body ~800ms later (just before 1s)
-      const MAIN_DELAY = 0.8;
-      const main = audioCtx.createBufferSource();
-      main.buffer = noiseBuffer(0.16);
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = 900 + Math.random() * 1300; // gritty mid crunch, varies each bite
-      bp.Q.value = 0.9;
-      const mGain = audioCtx.createGain();
-      mGain.gain.setValueAtTime(0, t0 + MAIN_DELAY);
-      mGain.gain.linearRampToValueAtTime(0.55, t0 + MAIN_DELAY + 0.03);
-      mGain.gain.exponentialRampToValueAtTime(0.001, t0 + MAIN_DELAY + 0.16);
-      main.connect(bp); bp.connect(mGain); mGain.connect(audioCtx.destination);
-      main.start(t0 + MAIN_DELAY);
+      if (!crunchBuffers.length) return; // still decoding; next click will work
+      const buf = crunchBuffers[crunchIdx % crunchBuffers.length];
+      crunchIdx++;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain); gain.connect(audioCtx.destination);
+      src.start(audioCtx.currentTime + DELAY); // whole sample, from 800ms to the end
     }
 
     // ---- click where you clicked ----
