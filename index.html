@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>aRe yOu hUnGRYRYRY?!!?!</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body class="choco-page">
 
   <!-- Full-screen chocolate grid background (also the clickable cells during gameplay) -->
@@ -94,15 +96,34 @@
     let roundStarted = false;
     let gameActive = false;
     let noConfirmCount = 0;
+    let noHoverSwaps = 0;
+    let recentClicks = [];
+    let wobbleTimerId = null;
     let audioCtx = null;
 
     const $ = id => document.getElementById(id);
     const grid = $("choco-grid");
+    const card = $("choco-card");
     const screens = ["start", "game", "still", "board"];
 
     function showScreen(name) {
       for (const s of screens) {
         $("screen-" + s).classList.toggle("active", s === name);
+      }
+      updateTabTitle(name);
+    }
+
+    function updateTabTitle(screen) {
+      if (screen === "start") {
+        document.title = "aRe yOu hUnGRYRYRY?!!?!";
+      } else if (screen === "game") {
+        document.title = (roundStarted && timeLeft <= 5)
+          ? `HURRY ${Math.max(0, timeLeft)}s LEFT!! (${crunches})`
+          : `CHOMPING (${crunches})...`;
+      } else if (screen === "still") {
+        document.title = `STILL HUNGRY?? (${crunches})`;
+      } else if (screen === "board") {
+        document.title = "CHOCO LEADERBOARD";
       }
     }
 
@@ -144,53 +165,79 @@
     buildGrid();
     window.addEventListener("resize", buildGrid);
 
-    // ---- Audio: synthesized crunch + occasional lol ----
+    // ---- Audio: crunch.mp3 from main branch, played 800ms after click ----
+    const DELAY = 0.8;
+    let crunchBuffer = null;
+
     function ensureAudio() {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        fetch("/sounds/crunch.mp3")
+          .then(r => r.arrayBuffer())
+          .then(ab => audioCtx.decodeAudioData(ab))
+          .then(buf => { crunchBuffer = buf; })
+          .catch(e => console.log("crunch.mp3 load failed", e));
+      }
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
 
-    function playCrunch() {
+    function crunch() {
       ensureAudio();
-      const dur = 0.12;
-      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
-      const data = buf.getChannelData(0);
-      for (let i = 0; i < data.length; i++) {
-        const env = Math.pow(1 - i / data.length, 2.5);
-        data[i] = (Math.random() * 2 - 1) * env;
-      }
+      if (!crunchBuffer) return;
       const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.value = 700 + Math.random() * 1400;
-      filter.Q.value = 0.8;
+      src.buffer = crunchBuffer;
+      src.playbackRate.value = 0.85 + Math.random() * 0.4; // unhinged pitch randomizer
       const gain = audioCtx.createGain();
-      gain.gain.value = 0.5;
-      src.connect(filter);
-      filter.connect(gain);
+      gain.gain.value = 0.9;
+      src.connect(gain);
       gain.connect(audioCtx.destination);
-      src.start();
+      src.start(audioCtx.currentTime + DELAY);
     }
 
-    function playLol() {
-      try {
-        const u = new SpeechSynthesisUtterance("lol");
-        u.pitch = 1.8;
-        u.rate = 1.5;
-        u.volume = 0.35;
-        speechSynthesis.speak(u);
-      } catch (e) { /* TTS optional */ }
+    function getJudgement(count) {
+      if (count >= 120) return "SEEK HELP (keep going)";
+      if (count >= 80) return "literal vacuum cleaner";
+      if (count >= 50) return "are you okay??";
+      if (count >= 25) return "your dentist is watching";
+      if (count >= 10) return "okay calm down";
+      return "CHOMP CHOMP CHOMP!!";
+    }
+
+    function updateWobble() {
+      const now = Date.now();
+      recentClicks = recentClicks.filter(t => now - t < 1000);
+      const speedClicking = recentClicks.length >= 6;
+      const panicTime = roundStarted && timeLeft <= 5 && timeLeft > 0;
+      card.classList.toggle("wobble", gameActive && (speedClicking || panicTime));
+    }
+
+    function spawnFloatingNom(x, y) {
+      const img = document.createElement("img");
+      img.src = "assets/nom.png";
+      img.alt = "";
+      img.className = "floating-nom";
+      const tilt = Math.round((Math.random() - 0.5) * 30);
+      img.style.left = `${x}px`;
+      img.style.top = `${y}px`;
+      img.style.setProperty("--nom-tilt", `${tilt}deg`);
+      img.addEventListener("error", () => img.remove());
+      img.addEventListener("animationend", () => img.remove());
+      document.body.appendChild(img);
+      setTimeout(() => img.remove(), 800);
     }
 
     // ---- Gameplay & 30s timer ----
     function enterGameRound(keepScore) {
+      ensureAudio();
       if (!keepScore) crunches = 0;
       clearInterval(timerId);
       timerId = null;
+      clearTimeout(wobbleTimerId);
+      recentClicks = [];
       timeLeft = ROUND_SECONDS;
       roundStarted = false;
       gameActive = true;
+      card.classList.remove("wobble");
 
       $("timer-display").textContent = `${timeLeft}s`;
       $("crunch-count").textContent = String(crunches);
@@ -204,10 +251,14 @@
 
     function startCountdown() {
       roundStarted = true;
-      $("game-hint").textContent = "CHOMP CHOMP CHOMP!!";
+      $("game-hint").textContent = getJudgement(crunches);
+      updateTabTitle("game");
+      updateWobble();
       timerId = setInterval(() => {
         timeLeft--;
         $("timer-display").textContent = `${Math.max(0, timeLeft)}s`;
+        updateTabTitle("game");
+        updateWobble();
         if (timeLeft <= 0) {
           endRound();
         }
@@ -217,7 +268,10 @@
     function endRound() {
       clearInterval(timerId);
       timerId = null;
+      clearTimeout(wobbleTimerId);
+      recentClicks = [];
       gameActive = false;
+      card.classList.remove("wobble");
       setGridPlayable(false);
 
       $("still-title").textContent = `aRe yOu sTiLL hUnGRYRYRY, ${playerName}?!!?!`;
@@ -252,8 +306,14 @@
       cell.classList.add("eaten");
       crunches++;
       $("crunch-count").textContent = String(crunches);
-      playCrunch();
-      if (crunches % 5 === 0) playLol();
+      $("game-hint").textContent = getJudgement(crunches);
+      updateTabTitle("game");
+      recentClicks.push(Date.now());
+      updateWobble();
+      clearTimeout(wobbleTimerId);
+      wobbleTimerId = setTimeout(updateWobble, 1050);
+      spawnFloatingNom(e.clientX, e.clientY);
+      crunch();
 
       if (allVisibleCellsEaten()) {
         $("bar-note").classList.add("show");
@@ -300,8 +360,16 @@
 
     function resetNoButton() {
       noConfirmCount = 0;
+      noHoverSwaps = 0;
+      const btnNo = $("btn-no");
+      const btnYes = $("btn-yes");
+      const row = btnNo.parentElement;
+      if (row && btnYes && row.firstElementChild !== btnYes) {
+        row.insertBefore(btnYes, btnNo);
+      }
+      btnNo.style.transform = "";
       $("start-msg").textContent = "enter your name before touching my chocolate";
-      $("btn-no").textContent = "No";
+      btnNo.textContent = "No";
     }
 
     $("btn-yes").addEventListener("click", handleStartYes);
@@ -309,11 +377,34 @@
       if (e.key === "Enter") handleStartYes();
     });
 
+    $("btn-no").addEventListener("mouseenter", () => {
+      if (noConfirmCount >= 3 || noHoverSwaps >= 2) return;
+      noHoverSwaps++;
+      const row = $("btn-no").parentElement;
+      const first = row.firstElementChild;
+      const second = first.nextElementSibling;
+      if (first && second) row.insertBefore(second, first);
+    });
+
     $("btn-no").addEventListener("click", () => {
       noConfirmCount++;
+      const btnNo = $("btn-no");
       if (noConfirmCount === 1) {
-        $("start-msg").textContent = "Wait... REALLY not hungry?! Not even one tiny square?!";
-        $("btn-no").textContent = "Nope, show leaderboard";
+        $("start-msg").textContent = "liar. not even a tiny crumb??";
+        btnNo.textContent = "still no";
+        btnNo.style.transform = "scale(0.92)";
+        return;
+      }
+      if (noConfirmCount === 2) {
+        $("start-msg").textContent = "wrong button try again!!";
+        btnNo.textContent = "i said NO";
+        btnNo.style.transform = "scale(0.84)";
+        return;
+      }
+      if (noConfirmCount === 3) {
+        $("start-msg").textContent = "lying detected. ok fine go see the leaderboard";
+        btnNo.textContent = "fine, leaderboard";
+        btnNo.style.transform = "scale(0.78)";
         return;
       }
       const entered = $("name-input").value.trim();
@@ -387,4 +478,5 @@
     showScreen("start");
   </script>
 </body>
+
 </html>

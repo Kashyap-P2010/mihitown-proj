@@ -1,14 +1,4 @@
-/* style.css — full-screen chocolate grid + centered card + custom chocolate cursors */
-:root {
-  --choc-dark: #2a1810;
-  --choc-mid: #4a2c1a;
-  --choc-bar: #5a3323;
-  --choc-square: #6b3f26;
-  --choc-highlight: #8a5a38;
-  --cream: #f3e5d0;
-  --accent: #d9a45b;
-}
-
+/* style.css — Comic Sans white card with black border over chocolate grid */
 *,
 *::before,
 *::after {
@@ -20,9 +10,9 @@ body.choco-page {
   margin: 0;
   min-height: 100vh;
   width: 100%;
-  background-color: var(--choc-dark);
-  color: var(--cream);
-  font-family: "Segoe UI", system-ui, sans-serif;
+  background-color: #2a1810;
+  color: #000000;
+  font-family: "Comic Sans MS", "Comic Sans", cursive;
   cursor: url("assets/cursor-default.png") 5 2, auto;
   overflow-x: hidden;
 }
@@ -31,7 +21,7 @@ body.choco-page {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
+  padding: 16px;
   position: relative;
 }
 
@@ -42,7 +32,7 @@ button,
   cursor: url("assets/cursor-pointer.png") 10 2, pointer;
 }
 
-/* Full-screen grid of chocolate cells using tile from chocolate.png */
+/* Full-screen grid of chocolate cells */
 .choco-bg-grid {
   position: fixed;
   inset: 0;
@@ -64,47 +54,40 @@ button,
   background-image: url("assets/choco-cell.png");
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  transition: transform .08s ease, filter .12s ease;
 }
 
 .choco-bg-grid.playable .choco-cell:not(.eaten):hover {
-  filter: brightness(1.12);
+  opacity: 0.9;
 }
 
-.choco-bg-grid.playable .choco-cell:not(.eaten):active {
-  transform: scale(0.93);
-}
-
-/* Consumed cell switches to assets/bitemark.jpeg (with dark fallback underneath until added) */
+/* Consumed cell switches to assets/bitemark.jpeg */
 .choco-cell.eaten {
-  background-color: #21110a;
-  background-image:
-    url("assets/bitemark.jpeg"),
-    radial-gradient(circle at 50% 50%, #3a1f14 0%, #1c0d07 75%);
-  background-size: cover, cover;
-  background-position: center, center;
+  background-color: #1f110b;
+  background-image: url("assets/bitemark.jpeg");
+  background-size: cover;
+  background-position: center;
   pointer-events: none;
 }
 
-/* Centered card div wrapping the screens */
+/* Centered white card div matching the original site style */
 .choco-card {
   position: relative;
   z-index: 10;
   width: 100%;
-  max-width: 460px;
-  padding: 2rem 1.75rem;
-  border-radius: 20px;
-  background: rgba(42, 24, 16, 0.92);
-  border: 3px solid var(--choc-highlight);
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(4px);
+  max-width: 600px;
+  padding: 24px 20px;
+  background: white;
+  border: 3px solid black;
+  border-radius: 8px;
+  color: black;
+  text-align: center;
 }
 
 .screen {
   display: none;
   flex-direction: column;
   align-items: center;
-  gap: 1.1rem;
+  gap: 14px;
   width: 100%;
   text-align: center;
 }
@@ -113,153 +96,146 @@ button,
 }
 
 .silly-title {
-  font-size: 1.75rem;
-  letter-spacing: 0.03em;
+  font-size: clamp(1.6rem, 4.5vw, 2.6rem);
+  font-weight: bold;
   margin: 0;
-  color: var(--accent);
+  color: black;
   word-break: break-word;
 }
 
 .sub-msg {
   margin: 0;
-  font-size: 1.05rem;
-  color: var(--cream);
-  opacity: 0.9;
+  font-weight: normal;
+  font-size: 0.95rem;
+  color: black;
 }
 
 input.choco-input {
-  padding: 0.7rem 1rem;
+  font-family: inherit;
+  padding: 8px;
   font-size: 1rem;
-  border-radius: 10px;
-  border: 2px solid var(--choc-highlight);
-  background: var(--choc-mid);
-  color: var(--cream);
-  outline: none;
-  width: 85%;
+  width: 60%;
+  min-width: 200px;
+  border: 2px solid black;
+  border-radius: 4px;
+  background: white;
+  color: black;
   text-align: center;
+  outline: none;
   cursor: url("assets/cursor-default.png") 5 2, text;
 }
 input.choco-input::placeholder {
-  color: rgba(243, 229, 208, 0.55);
-}
-input.choco-input:focus {
-  border-color: var(--accent);
+  color: #666666;
 }
 
 .btn-row {
   display: flex;
   justify-content: center;
-  gap: 0.9rem;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
-/* Same style for both Yes and No buttons */
+/* Plain buttons matching Comic Sans white/black UI */
 button.choco-btn {
-  padding: 0.7rem 1.8rem;
-  min-width: 110px;
-  font-size: 1.05rem;
-  border: 2px solid var(--choc-highlight);
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--choc-dark);
-  font-weight: 800;
-  transition: transform 0.08s ease, filter 0.2s ease;
+  font-family: inherit;
+  padding: 8px 18px;
+  min-width: 90px;
+  font-size: 1rem;
+  font-weight: bold;
+  border: 2px solid black;
+  border-radius: 4px;
+  background: #f2f2f2;
+  color: black;
 }
 button.choco-btn:hover {
-  filter: brightness(1.1);
-  transform: translateY(-2px);
+  background: #e2e2e2;
 }
 button.choco-btn:active {
-  transform: scale(0.96);
+  background: #d4d4d4;
 }
 
 /* Gameplay stats inside card */
 .game-stats {
   display: flex;
   justify-content: center;
-  gap: 2rem;
+  gap: 2.5rem;
   width: 100%;
+  flex-wrap: wrap;
 }
 
 .stat-box {
   display: flex;
   flex-direction: column;
   align-items: center;
-  min-width: 110px;
+  min-width: 120px;
 }
 
 .stat-value {
-  font-size: 2.5rem;
-  font-weight: 800;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
+  font-size: clamp(2rem, 6vw, 3.5rem);
+  font-weight: bold;
+  color: black;
   line-height: 1.1;
 }
 
 .stat-label {
-  font-size: 0.85rem;
-  opacity: 0.8;
+  font-weight: normal;
+  font-size: 0.9rem;
+  color: black;
 }
 
 .game-hint {
   margin: 0;
-  font-size: 0.95rem;
-  opacity: 0.85;
+  font-weight: normal;
+  font-size: 0.9rem;
+  color: black;
 }
 
 .bar-note {
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--accent);
+  font-size: 0.95rem;
+  font-weight: bold;
+  color: black;
   opacity: 0;
-  transition: opacity 0.2s ease;
   height: 1.2rem;
 }
 .bar-note.show {
   opacity: 1;
 }
 
-/* Proper leaderboard table */
+/* Leaderboard table */
 .choco-board {
   width: 100%;
   border-collapse: collapse;
-  background: rgba(74, 44, 26, 0.55);
-  border-radius: 10px;
-  overflow: hidden;
+  background: white;
+  border: 2px solid black;
 }
 
 .choco-board th,
 .choco-board td {
-  padding: 0.55rem 0.75rem;
-  border-bottom: 1px solid rgba(243, 229, 208, 0.15);
+  padding: 8px 10px;
+  border-bottom: 1px solid #cccccc;
   text-align: left;
+  color: black;
 }
 
 .choco-board th {
-  background: rgba(90, 51, 35, 0.85);
-  color: var(--accent);
+  background: #f2f2f2;
+  border-bottom: 2px solid black;
   font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .choco-board th:last-child,
 .choco-board td:last-child {
   text-align: right;
-  color: var(--accent);
-  font-weight: 700;
-}
-
-.choco-board tbody tr:first-child td {
-  font-weight: 800;
+  font-weight: bold;
 }
 
 .board-empty {
-  opacity: 0.75;
+  color: black;
+  font-weight: normal;
   margin: 0;
 }
 
-/* Silly popup modal */
+/* Popup modal matching card style */
 .popup-backdrop[hidden] {
   display: none;
 }
@@ -268,38 +244,75 @@ button.choco-btn:active {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgba(0, 0, 0, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 16px;
 }
 
 .popup-box {
-  background: var(--choc-dark);
-  border: 3px solid var(--accent);
-  border-radius: 18px;
-  padding: 1.5rem;
-  max-width: 340px;
+  background: white;
+  border: 3px solid black;
+  border-radius: 8px;
+  padding: 20px;
+  max-width: 360px;
   width: 100%;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+  gap: 12px;
+  color: black;
 }
 
 .popup-img {
   max-width: 100%;
   max-height: 220px;
-  border-radius: 12px;
   object-fit: contain;
 }
 
 .popup-caption {
   margin: 0;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--cream);
+  font-size: 1rem;
+  font-weight: bold;
+  color: black;
+}
+
+/* Card wobble during speed-clicking or final 5 seconds */
+@keyframes card-wobble {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  25% { transform: translate(-3px, 2px) rotate(-0.8deg); }
+  50% { transform: translate(3px, -2px) rotate(0.8deg); }
+  75% { transform: translate(-2px, -1px) rotate(-0.5deg); }
+}
+
+.choco-card.wobble {
+  animation: card-wobble 0.16s infinite;
+}
+
+/* Floating assets/nom.png image spawned at click position */
+@keyframes nom-pop {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--nom-tilt, 0deg)) scale(0.75);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -85%) rotate(var(--nom-tilt, 0deg)) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -170%) rotate(var(--nom-tilt, 0deg)) scale(0.95);
+  }
+}
+
+.floating-nom {
+  position: fixed;
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 30;
+  animation: nom-pop 0.65s ease-out forwards;
 }
