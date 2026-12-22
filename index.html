@@ -85,35 +85,30 @@
       cells.forEach(c => c.classList.remove("eaten"));
     }
 
-    // ---- crunch sound: whole pre-recorded sample, played 800ms after the click ----
+    // ---- crunch sound: your crunch.mp3 clip, played 800ms after the click ----
     const DELAY = 0.8; // seconds between click and sound
-    let crunchBuffers = [];
-    let crunchIdx = 0;
+    let crunchBuffer = null;
     function ensureAudio() {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        // preload the three crunch WAVs so the first click is instant
-        for (let i = 1; i <= 3; i++) {
-          fetch("/sounds/crunch-" + i + ".wav")
-            .then(r => r.arrayBuffer())
-            .then(ab => audioCtx.decodeAudioData(ab))
-            .then(buf => { if (crunchBuffers.length === i - 1) crunchBuffers.push(buf); })
-            .catch(e => console.log("crunch sample load failed", i, e));
-        }
+        // preload crunch.mp3 so the first click is instant
+        fetch("/sounds/crunch.mp3")
+          .then(r => r.arrayBuffer())
+          .then(ab => audioCtx.decodeAudioData(ab))
+          .then(buf => { crunchBuffer = buf; })
+          .catch(e => console.log("crunch.mp3 load failed", e));
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
     function crunch() {
       ensureAudio();
-      if (!crunchBuffers.length) return; // still decoding; next click will work
-      const buf = crunchBuffers[crunchIdx % crunchBuffers.length];
-      crunchIdx++;
+      if (!crunchBuffer) return; // still decoding; next click will work
       const src = audioCtx.createBufferSource();
-      src.buffer = buf;
+      src.buffer = crunchBuffer;
       const gain = audioCtx.createGain();
       gain.gain.value = 0.9;
       src.connect(gain); gain.connect(audioCtx.destination);
-      src.start(audioCtx.currentTime + DELAY); // whole sample, from 800ms to the end
+      src.start(audioCtx.currentTime + DELAY); // whole clip, from 800ms to the end
     }
 
     // ---- click where you clicked ----
