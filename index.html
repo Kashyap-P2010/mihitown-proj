@@ -85,30 +85,49 @@
       cells.forEach(c => c.classList.remove("eaten"));
     }
 
-    // ---- crunch sound (only sound; no "lol") ----
+    // ---- chocolate snap: instant "ts" crack + main crunch ~800ms later ----
     function ensureAudio() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
-    function crunch() {
-      ensureAudio();
-      const dur = 0.12;
+    function noiseBuffer(dur) {
       const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < data.length; i++) {
         const env = Math.pow(1 - i / data.length, 2.5); // sharp attack, fast decay
         data[i] = (Math.random() * 2 - 1) * env;
       }
-      const src = audioCtx.createBufferSource();
-      src.buffer = buf;
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.value = 700 + Math.random() * 1400; // varies crunch-to-crunch
-      filter.Q.value = 0.8;
-      const gain = audioCtx.createGain();
-      gain.gain.value = 0.5;
-      src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-      src.start();
+      return buf;
+    }
+    function crunch() {
+      ensureAudio();
+      const t0 = audioCtx.currentTime;
+
+      // 1) the "ts" crack: very short, high, crisp transient right on the click
+      const ts = audioCtx.createBufferSource();
+      ts.buffer = noiseBuffer(0.045);
+      const hp = audioCtx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 5200; // the bright, dry "ts"
+      const tsGain = audioCtx.createGain();
+      tsGain.gain.setValueAtTime(0.65, t0);
+      ts.connect(hp); hp.connect(tsGain); tsGain.connect(audioCtx.destination);
+      ts.start(t0);
+
+      // 2) the main crunchy body ~800ms later (just before 1s)
+      const MAIN_DELAY = 0.8;
+      const main = audioCtx.createBufferSource();
+      main.buffer = noiseBuffer(0.16);
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 900 + Math.random() * 1300; // gritty mid crunch, varies each bite
+      bp.Q.value = 0.9;
+      const mGain = audioCtx.createGain();
+      mGain.gain.setValueAtTime(0, t0 + MAIN_DELAY);
+      mGain.gain.linearRampToValueAtTime(0.55, t0 + MAIN_DELAY + 0.03);
+      mGain.gain.exponentialRampToValueAtTime(0.001, t0 + MAIN_DELAY + 0.16);
+      main.connect(bp); bp.connect(mGain); mGain.connect(audioCtx.destination);
+      main.start(t0 + MAIN_DELAY);
     }
 
     // ---- click where you clicked ----
