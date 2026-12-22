@@ -233,3 +233,65 @@ button.choco-btn.ghost {
 .board-empty { opacity: .6; }
 
 .btn-row { display: flex; gap: .8rem; }
+
+/* race vs judges */
+.race {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  gap: 1rem;
+  margin-top: .6rem;
+  flex-wrap: wrap;
+}
+.race-col {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.race-head {
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: .85rem;
+  color: var(--accent);
+  margin-bottom: .4rem;
+}
+.race-head span { color: var(--cream); font-size: 1rem; }
+.race-head span.dim { opacity: .65; }
+.judge-face {
+  margin: .6rem 0;
+  border: 3px solid #5a3323;
+  border-radius: 10px;
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  background: #1c0f08;
+}
+.choc-bar.race-bar {
+  cursor: pointer;
+  margin-bottom: .4rem;
+}
+.race-status {
+  font-size: .75rem;
+  opacity: .7;
+  font-family: "Courier New", monospace;
+  min-height: 1rem;
+}
+.race-vs {
+  font-family: "Courier New", monospace;
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: var(--choc-dark);
+  align-self: center;
+  text-transform: uppercase;
+}
+#race-result {
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 1.1rem;
+  text-align: center;
+}
+.dim { opacity: .6; }
