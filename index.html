@@ -29,7 +29,7 @@
 
     <!-- 2. Gameplay screen: countdown timer + chocolates consumed -->
     <section class="screen" id="screen-game">
-      <h1 class="silly-title">eAt ThE cHoCoLaTe!!</h1>
+      <h1 class="silly-title" id="game-title">eAt ThE cHoCoLaTe!!</h1>
       <div class="game-stats">
         <div class="stat-box">
           <div class="stat-value" id="timer-display">30s</div>
@@ -48,6 +48,7 @@
     <section class="screen" id="screen-still">
       <h1 class="silly-title" id="still-title">aRe yOu sTiLL hUnGRYRYRY?!!?!</h1>
       <p class="sub-msg" id="still-score-msg">chocolates consumed: 0</p>
+      <p class="pb-msg" id="still-pb-msg"></p>
       <div class="btn-row">
         <button class="choco-btn" id="btn-still-yes" type="button">Yes</button>
         <button class="choco-btn" id="btn-still-no" type="button">No</button>
@@ -88,18 +89,36 @@
   <script>
     const ROUND_SECONDS = 30;
     const CELL_TARGET_PX = 64;
+    const PB_STORAGE_KEY = "choco_best_score";
 
     let playerName = "";
     let crunches = 0;
     let timeLeft = ROUND_SECONDS;
     let timerId = null;
+    let freezeTimeoutId = null;
     let roundStarted = false;
     let gameActive = false;
     let noConfirmCount = 0;
     let noHoverSwaps = 0;
     let recentClicks = [];
     let wobbleTimerId = null;
+    let sessionBestSnapshot = getStoredBest();
     let audioCtx = null;
+
+    function getStoredBest() {
+      try {
+        const v = Number(localStorage.getItem(PB_STORAGE_KEY));
+        return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function saveStoredBest(score) {
+      try {
+        localStorage.setItem(PB_STORAGE_KEY, String(score));
+      } catch (e) { /* storage optional */ }
+    }
 
     const $ = id => document.getElementById(id);
     const grid = $("choco-grid");
@@ -226,12 +245,49 @@
       setTimeout(() => img.remove(), 800);
     }
 
+    function getNameEasterEgg(name) {
+      const n = name.trim().toLowerCase();
+      const eggs = {
+        raghav: "raghav?? wait 2198 days first lol",
+        kash: "ooh bossman entered the building",
+        chocolate: "eating yourself?! cannibalism!!",
+        choco: "eating yourself?! cannibalism!!",
+        dentist: "WAIT NO DON'T LOOK AT MY TEETH",
+        nobody: "ghost mode activated",
+        "no one": "ghost mode activated",
+        god: "even you can't resist chocolate",
+        mihi: "welcome to mihitown!!",
+      };
+      return eggs[n] || "";
+    }
+
+    function getPanicTitle(seconds) {
+      if (seconds === 5) return "FASTER!!";
+      if (seconds === 4) return "HURRY UP!!";
+      if (seconds === 3) return "EAT MOREEE!!";
+      if (seconds === 2) return "CHOMP FASTER!!";
+      if (seconds === 1) return "LAST SECOND!!";
+      return "eAt ThE cHoCoLaTe!!";
+    }
+
+    function popScoreCounter() {
+      const el = $("crunch-count");
+      el.classList.remove("pop");
+      void el.offsetWidth;
+      el.classList.add("pop");
+    }
+
     // ---- Gameplay & 30s timer ----
     function enterGameRound(keepScore) {
       ensureAudio();
-      if (!keepScore) crunches = 0;
+      if (!keepScore) {
+        crunches = 0;
+        sessionBestSnapshot = getStoredBest();
+      }
       clearInterval(timerId);
       timerId = null;
+      clearTimeout(freezeTimeoutId);
+      freezeTimeoutId = null;
       clearTimeout(wobbleTimerId);
       recentClicks = [];
       timeLeft = ROUND_SECONDS;
@@ -239,9 +295,13 @@
       gameActive = true;
       card.classList.remove("wobble");
 
+      $("game-title").textContent = "eAt ThE cHoCoLaTe!!";
       $("timer-display").textContent = `${timeLeft}s`;
       $("crunch-count").textContent = String(crunches);
-      $("game-hint").textContent = "click any chocolate cell around here to start the timer!";
+      const egg = !keepScore ? getNameEasterEgg(playerName) : "";
+      $("game-hint").textContent = egg
+        ? `${egg} — click a cell to start!`
+        : "click any chocolate cell around here to start the timer!";
       $("bar-note").classList.remove("show");
 
       resetGridCells();
@@ -257,6 +317,9 @@
       timerId = setInterval(() => {
         timeLeft--;
         $("timer-display").textContent = `${Math.max(0, timeLeft)}s`;
+        $("game-title").textContent = roundStarted && timeLeft <= 5 && timeLeft > 0
+          ? getPanicTitle(timeLeft)
+          : "eAt ThE cHoCoLaTe!!";
         updateTabTitle("game");
         updateWobble();
         if (timeLeft <= 0) {
@@ -274,9 +337,28 @@
       card.classList.remove("wobble");
       setGridPlayable(false);
 
-      $("still-title").textContent = `aRe yOu sTiLL hUnGRYRYRY, ${playerName}?!!?!`;
-      $("still-score-msg").textContent = `chocolates consumed: ${crunches}`;
-      showScreen("still");
+      // 1.2s anti-misclick freeze at 0s
+      $("game-title").textContent = "STOOOP!!";
+      $("game-hint").textContent = "PUT THE CHOCOLATE DOWN!!";
+      document.title = "STOOOP!!";
+
+      clearTimeout(freezeTimeoutId);
+      freezeTimeoutId = setTimeout(() => {
+        $("still-title").textContent = `aRe yOu sTiLL hUnGRYRYRY, ${playerName}?!!?!`;
+        $("still-score-msg").textContent = `chocolates consumed: ${crunches}`;
+
+        let pbText = "";
+        if (crunches > sessionBestSnapshot && crunches > 0) {
+          saveStoredBest(crunches);
+          pbText = sessionBestSnapshot === 0
+            ? "FIRST PERSONAL RECORD SET!!"
+            : `NEW PERSONAL RECORD!! (old best: ${sessionBestSnapshot})`;
+        } else if (sessionBestSnapshot > 0) {
+          pbText = `u fell off lol (best: ${sessionBestSnapshot})`;
+        }
+        $("still-pb-msg").textContent = pbText;
+        showScreen("still");
+      }, 1200);
     }
 
     function allVisibleCellsEaten() {
@@ -306,6 +388,7 @@
       cell.classList.add("eaten");
       crunches++;
       $("crunch-count").textContent = String(crunches);
+      popScoreCounter();
       $("game-hint").textContent = getJudgement(crunches);
       updateTabTitle("game");
       recentClicks.push(Date.now());
@@ -439,6 +522,7 @@
       resetGridCells();
       resetNoButton();
       crunches = 0;
+      sessionBestSnapshot = getStoredBest();
       showScreen("start");
       $("name-input").focus();
     });

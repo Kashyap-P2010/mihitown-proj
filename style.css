@@ -185,8 +185,8 @@ button.choco-btn:active {
 
 .game-hint {
   margin: 0;
-  font-weight: normal;
-  font-size: 0.9rem;
+  font-weight: bold;
+  font-size: 1.25rem;
   color: black;
 }
 
@@ -315,4 +315,23 @@ button.choco-btn:active {
   pointer-events: none;
   z-index: 30;
   animation: nom-pop 0.65s ease-out forwards;
+}
+
+/* Bouncy score counter pop (#7) */
+@keyframes score-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+.stat-value.pop {
+  animation: score-pop 0.16s ease-out;
+}
+
+/* Personal best roast message (#8) */
+.pb-msg {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: bold;
+  color: black;
 }
