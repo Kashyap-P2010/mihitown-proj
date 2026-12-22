@@ -31,12 +31,14 @@
     <div class="choc-bar-wrap">
       <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar">
         <canvas id="bite-layer" class="bite-layer"></canvas>
+        <div class="crumbs" id="crumbs"></div>
       </div>
       <div class="hint" id="hint"></div>
     </div>
     <div>
       <div class="crunch-count" id="crunch-count">0</div>
       <div class="crunch-label">crunches so far</div>
+      <div class="combo" id="combo"></div>
     </div>
     <button class="choco-btn" id="btn-finish">i'm satisfied — finish</button>
   </section>
@@ -63,6 +65,12 @@
     const CELLS = COLS * ROWS; // 72 squares, matching the chocolate.png grid
     let name = "";
     let crunches = 0;
+    let combo = 0;
+    let lastBiteTime = 0;
+    let comboTimer = null;
+    const COMBO_WINDOW = 2000; // ms between bites to keep the combo
+    const FRENZY_AT = 5;        // combo that triggers frenzy
+    const BAR_BONUS = 10;       // crunches for clearing a whole bar
     let audioCtx = null;
 
     const $ = id => document.getElementById(id);
@@ -167,8 +175,66 @@
       redraw();
       crunches++;
       $("crunch-count").textContent = crunches;
-      if (cells.every(Boolean)) setTimeout(refillBar, 600);
+      spawnCrumbs(idx);
+      bumpCombo();
       crunch();
+      if (cells.every(Boolean)) {
+        setTimeout(() => {
+          crunches += BAR_BONUS;
+          $("crunch-count").textContent = crunches;
+          refillBar();
+          showHint("+" + BAR_BONUS + " bonus \u2014 whole bar!");
+        }, 600);
+      }
+    }
+
+    function resetGameState() {
+      crunches = 0;
+      combo = 0;
+      clearTimeout(comboTimer);
+      $("combo").textContent = "";
+      $("combo").classList.remove("frenzy");
+      bar.classList.remove("frenzy");
+      $("crunch-count").textContent = "0";
+    }
+
+    function bumpCombo() {
+      const now = Date.now();
+      combo = (now - lastBiteTime <= COMBO_WINDOW) ? combo + 1 : 1;
+      lastBiteTime = now;
+      const el = $("combo");
+      el.classList.toggle("frenzy", combo >= FRENZY_AT);
+      bar.classList.toggle("frenzy", combo >= FRENZY_AT);
+      el.textContent = combo >= 2 ? "combo x" + combo : "";
+      clearTimeout(comboTimer);
+      comboTimer = setTimeout(() => {
+        combo = 0;
+        el.textContent = "";
+        el.classList.remove("frenzy");
+        bar.classList.remove("frenzy");
+      }, COMBO_WINDOW);
+    }
+
+    // falling crumb particles (DOM, short + rigid, no fancy animation)
+    function spawnCrumbs(idx) {
+      const host = $("crumbs");
+      const r = Math.floor(idx / COLS), c = idx % COLS;
+      for (let k = 0; k < 4; k++) {
+        const cr = document.createElement("div");
+        cr.className = "crum";
+        const left = ((c + 0.3 + Math.random() * 0.4) / COLS) * 100;
+        const top = ((r + 0.8) / ROWS) * 100;
+        cr.style.left = left + "%";
+        cr.style.top = top + "%";
+        host.appendChild(cr);
+        // rigid fall: 600ms linear drop + fade, then remove
+        cr.style.transition = "transform .6s linear, opacity .6s linear";
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          cr.style.transform = "translateY(90px)";
+          cr.style.opacity = "0";
+        }));
+        setTimeout(() => cr.remove(), 700);
+      }
     }
 
     function refillBar() {
@@ -216,9 +282,10 @@
     }
     function crunchAt(e) {
       const idx = cellFromEvent(e);
-      if (cells[idx]) return; // already chewed there
+      if (cells[idx]) { crunch(); return; } // already chewed there — just crunch
       if (!biteable(idx)) {
         showHint("can't reach the middle \u2014 start from a corner or the edges!");
+        crunch();
         return;
       }
       bite(idx);
@@ -236,10 +303,18 @@
     });
 
     // ---- flow wiring ----
+    function rankFor(score) {
+      if (score >= 300) return "chocolate god";
+      if (score >= 150) return "chocaholic";
+      if (score >= 60) return "bar biter";
+      if (score >= 25) return "choco fan";
+      if (score >= 10) return "snacker";
+      return "choc nibbler";
+    }
+
     function start() {
       name = $("name-input").value.trim() || "mystery";
-      crunches = 0;
-      $("crunch-count").textContent = "0";
+      resetGameState();
       show("hungry");
     }
     $("btn-start").addEventListener("click", start);
@@ -284,11 +359,10 @@
           });
         } catch (e) { console.log("score submit failed:", e); }
       }
-      showBoard(`${name} finished with ${crunches} crunches`);
+      showBoard(`${name} finished with ${crunches} crunches — ${rankFor(crunches)}`);
     });
     $("btn-again").addEventListener("click", () => {
-      crunches = 0;
-      $("crunch-count").textContent = "0";
+      resetGameState();
       show("hungry");
     });
 

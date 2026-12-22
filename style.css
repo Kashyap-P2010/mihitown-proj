@@ -120,6 +120,28 @@ button.choco-btn.ghost {
 }
 .crunch-label { font-size: .85rem; opacity: .7; }
 
+/* combo + frenzy */
+.combo {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--cream);
+  letter-spacing: .08em;
+  min-height: 1.4rem;
+}
+.combo.frenzy { color: var(--accent); }
+.choc-bar.frenzy { box-shadow: 0 0 24px rgba(217, 164, 91, .55); }
+
+/* falling crumbs */
+.crumbs { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.crum {
+  position: absolute;
+  width: 5px;
+  height: 7px;
+  background: #3a2415;
+  border-radius: 1px;
+  opacity: .9;
+}
+
 /* leaderboard */
 .choco-board { width: 100%; max-width: 360px; border-collapse: collapse; }
 .choco-board td {
