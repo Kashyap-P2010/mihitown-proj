@@ -31,6 +31,85 @@ body.choco-page {
   margin: 0;
 }
 
+/* ---- rigid header strip (no animation) ---- */
+.site-strip {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: .4rem .2rem .6rem;
+  border-bottom: 3px solid var(--choc-bar);
+  font-family: "Courier New", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: .72rem;
+  color: rgba(243, 229, 208, .55);
+}
+.site-strip span:first-child { color: var(--accent); font-weight: 700; }
+
+/* ---- cool + rigid startup card ---- */
+.title-card {
+  width: 100%;
+  background: var(--choc-mid);
+  border: 6px solid var(--choc-bar);
+  outline: 3px solid #1c0f08;
+  padding: 1.4rem 1.4rem 1.6rem;
+  box-sizing: border-box;
+  position: relative;
+}
+.bar-edge {
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--choc-bar) 0 26px,
+      #1c0f08 26px 30px);
+  margin: 0 0 1rem;
+}
+.bar-edge.bottom { margin: 1rem 0 0; }
+.wordmark {
+  margin: 0;
+  font-family: "Courier New", monospace;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: 2.6rem;
+  line-height: .95;
+  letter-spacing: .02em;
+  color: var(--cream);
+  text-shadow: 3px 3px 0 #1c0f08;
+}
+.wordmark br { display: inline; }
+.tagline {
+  margin: .5rem 0 1.1rem;
+  font-family: "Courier New", monospace;
+  font-size: .78rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.title-card .big-q { font-size: 1.15rem; }
+.title-card .choco-input {
+  width: 100%;
+  text-align: center;
+  font-family: "Courier New", monospace;
+  letter-spacing: .05em;
+}
+
+/* ---- challenge banner on the click screen ---- */
+.challenge {
+  width: 100%;
+  max-width: 480px;
+  font-family: "Courier New", monospace;
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(243, 229, 208, .5);
+  text-align: center;
+  border: 1px dashed rgba(217, 164, 91, .35);
+  padding: .45rem .5rem;
+  box-sizing: border-box;
+}
+
 .screen {
   display: none;
   flex-direction: column;

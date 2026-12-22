@@ -8,13 +8,19 @@
 </head>
 <body class="choco-page">
 
-  <h1>chocolate.clicker</h1>
+  <header class="site-strip"><span>choco·clicker</span><span>est. 2026</span></header>
 
   <!-- 1. ask for name -->
   <section class="screen" id="screen-name">
-    <p class="big-q">what's your name, chocaholic?</p>
-    <input class="choco-input" id="name-input" maxlength="24" placeholder="type it..." autofocus>
-    <button class="choco-btn" id="btn-start">let's eat</button>
+    <div class="title-card">
+      <div class="bar-edge"></div>
+      <h2 class="wordmark">chocolate<br>clicker</h2>
+      <p class="tagline">bite the bar · top the board</p>
+      <p class="big-q">what's your name, chocaholic?</p>
+      <input class="choco-input" id="name-input" maxlength="24" placeholder="type it..." autofocus>
+      <button class="choco-btn" id="btn-start">let's eat</button>
+      <div class="bar-edge bottom"></div>
+    </div>
   </section>
 
   <!-- 2. are you hungry -->
@@ -35,6 +41,7 @@
       </div>
       <div class="hint" id="hint"></div>
     </div>
+    <div class="challenge" id="challenge"></div>
     <div>
       <div class="crunch-count" id="crunch-count">0</div>
       <div class="crunch-label">crunches so far</div>
@@ -75,6 +82,23 @@
 
     const $ = id => document.getElementById(id);
     const screens = ["name", "hungry", "click", "still", "board"];
+
+    // ---- random challenge each round ----
+    const CHALLENGES = [
+      { label: "hit a x10 combo this round", test: c => c.maxCombo >= 10, reward: 20 },
+      { label: "eat a whole bar in under 30s", test: c => c.fastClear, reward: 30 },
+      { label: "hit a x20 combo this round", test: c => c.maxCombo >= 20, reward: 40 },
+    ];
+    let challenge = null;
+    let maxCombo = 0;
+    let fastClear = false;
+
+    function newChallenge() {
+      challenge = CHALLENGES[(Math.random() * CHALLENGES.length) | 0];
+      maxCombo = 0;
+      fastClear = false;
+      $("challenge").textContent = "challenge: " + challenge.label;
+    }
 
     function show(screen) {
       for (const s of screens) $("screen-" + s).classList.toggle("active", s === screen);
@@ -182,6 +206,7 @@
         setTimeout(() => {
           crunches += BAR_BONUS;
           $("crunch-count").textContent = crunches;
+          fastClear = fastClear || (Date.now() - barStartAt < 30000);
           refillBar();
           showHint("+" + BAR_BONUS + " bonus \u2014 whole bar!");
         }, 600);
@@ -196,12 +221,15 @@
       $("combo").classList.remove("frenzy");
       bar.classList.remove("frenzy");
       $("crunch-count").textContent = "0";
+      newChallenge();
+      barStartAt = Date.now();
     }
 
     function bumpCombo() {
       const now = Date.now();
       combo = (now - lastBiteTime <= COMBO_WINDOW) ? combo + 1 : 1;
       lastBiteTime = now;
+      if (combo > maxCombo) maxCombo = combo;
       const el = $("combo");
       el.classList.toggle("frenzy", combo >= FRENZY_AT);
       bar.classList.toggle("frenzy", combo >= FRENZY_AT);
@@ -240,6 +268,7 @@
     function refillBar() {
       for (let i = 0; i < CELLS; i++) { cells[i] = false; biteShapes[i] = null; }
       redraw();
+      barStartAt = Date.now();
       showHint("fresh bar \u2014 start from the corners");
     }
 
@@ -350,6 +379,12 @@
       requestAnimationFrame(sizeCanvas);
     });
     $("btn-still-no").addEventListener("click", async () => {
+      let reward = 0;
+      if (challenge && challenge.test({ maxCombo, fastClear })) {
+        reward = challenge.reward;
+        crunches += reward;
+        $("crunch-count").textContent = crunches;
+      }
       if (crunches > 0) {
         try {
           await fetch("/api/score", {
@@ -359,7 +394,11 @@
           });
         } catch (e) { console.log("score submit failed:", e); }
       }
-      showBoard(`${name} finished with ${crunches} crunches — ${rankFor(crunches)}`);
+      const bits = [];
+      bits.push(`${name} finished with ${crunches} crunches`);
+      if (reward) bits.push("challenge cleared +" + reward);
+      bits.push(rankFor(crunches));
+      showBoard(bits.join(" \u2014 "));
     });
     $("btn-again").addEventListener("click", () => {
       resetGameState();
