@@ -1,294 +1,297 @@
-html {
-  background-image: url("image.s/beer1.webp");
-  background-repeat: repeat;
-  background-size: 300px;
+/* style.css — the chocolate game styles (index.html). The main site IS the chocolate clicker. */
+:root {
+  --choc-dark: #2a1810;
+  --choc-mid: #4a2c1a;
+  --choc-bar: #5a3323;
+  --choc-square: #6b3f26;
+  --choc-highlight: #8a5a38;
+  --cream: #f3e5d0;
+  --accent: #d9a45b;
 }
 
-body {
-  font-family: "Comic Sans MS", "Comic Sans", cursive;
+body.choco-page {
   margin: 0;
   min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-}
-
-main {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 600px;
-  margin: 40px auto;
-  padding: 20px;
-  background: white;
-  border: 3px solid black;
-  border-radius: 8px;
-}
-
-/*had to undo the comic snas to everything*/
-p {
-  font-weight: normal;
-  font-size: 0.875rem;
-}
-
-#demo {
-  font-size: clamp(2rem, 8vw, 4.5rem);
-  font-weight: bold;
-  margin: 0;
-}
-
-input {
-  padding: 8px;
-  width: 60%;
-}
-
-button {
-  padding: 8px 14px;
-}
-
-input,
-button {
-  font-family: inherit;
-}
-
-ul {
-  list-style: none;
-  padding: 0;
-}
-
-li {
-  padding: 6px 0;
-  border-bottom: 1px solid #ddd;
-}
-
-
-
-/*FOOTER START*/
-.font-mono,
-.site-footer {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
-    "Liberation Mono", "Courier New", monospace;
-}
-
-.site-footer {
-  position: relative;
-  margin-top: auto;
-  background: #0F0F0F;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  text-align: left;
-  font-weight: normal;
-  line-height: 1.5;
-}
-
-.site-footer p {
-  margin: 0;
-  font-weight: normal;
-}
-
-.footer-inner {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 4rem 2rem;
-  box-sizing: border-box;
-}
-
-.footer-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 3rem;
-  margin-bottom: 3rem;
-}
-
-@media (min-width: 768px) {
-  .footer-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  .footer-brand {
-    grid-column: span 2;
-  }
-}
-
-.footer-logo-row {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.footer-logo-row img {
-  width: 48px;
-  height: 48px;
-  display: block;
-}
-
-.footer-title {
-  margin: 0;
-  font-family: ui-sans-serif, system-ui, sans-serif,
-    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-  font-weight: 700;
-  color: #fff;
-}
-
-.footer-tagline {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: #6b7280;
-}
-
-.footer-heading {
-  margin: 0 0 1rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 600;
-  color: #fff;
-  letter-spacing: 0.05em;
-}
-
-.footer-links {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.footer-links a {
-  color: #6b7280;
-  text-decoration: none;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  font-weight: 600;
-  transition: color 0.15s;
-}
-
-.footer-links a:hover {
-  color: #fff;
-}
-
-.social-link {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.social-icon {
-  width: 1rem;
-  height: 1rem;
-  object-fit: contain;
-  filter: grayscale(100%);
-  opacity: 0.6;
-  transition: all 0.15s;
-}
-
-.social-link:hover .social-icon {
-  filter: grayscale(0%);
-  opacity: 1;
-}
-
-.footer-bottom {
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  padding-top: 2rem;
+  background:
+    radial-gradient(circle at 20% 10%, #3d2417 0%, transparent 40%),
+    radial-gradient(circle at 80% 90%, #3d2417 0%, transparent 40%),
+    var(--choc-dark);
+  color: var(--cream);
+  font-family: "Segoe UI", system-ui, sans-serif;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.footer-bottom-inner {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-@media (min-width: 768px) {
-  .footer-bottom,
-  .footer-bottom-inner {
-    flex-direction: row;
-  }
-}
-
-.footer-bottom a,
-.footer-copy {
-  color: #6b7280;
-  text-decoration: none;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.footer-bottom a {
-  transition: color 0.15s;
-}
-
-.footer-bottom a:hover {
-  color: #fff;
-}
-
-.footer-bottom-links {
-  display: flex;
+  padding: 2rem 1rem;
   gap: 1.5rem;
 }
 
-/*FOOTER END*/
+.choco-page h1 {
+  font-size: 1.8rem;
+  letter-spacing: .05em;
+  margin: 0;
+}
 
-
-
-.hero {
-  min-height: 200vh;
+/* ---- rigid header strip (no animation) ---- */
+.site-strip {
+  width: 100%;
+  max-width: 480px;
   display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 0 16px;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: .4rem .2rem .6rem;
+  border-bottom: 3px solid var(--choc-bar);
+  font-family: "Courier New", monospace;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: .72rem;
+  color: rgba(243, 229, 208, .55);
+}
+.site-strip span:first-child { color: var(--accent); font-weight: 700; }
+
+/* ---- cool + rigid startup card ---- */
+.title-card {
+  width: 100%;
+  background: var(--choc-mid);
+  border: 6px solid var(--choc-bar);
+  outline: 3px solid #1c0f08;
+  padding: 1.4rem 1.4rem 1.6rem;
+  box-sizing: border-box;
+  position: relative;
+}
+.bar-edge {
+  height: 14px;
+  background:
+    repeating-linear-gradient(90deg,
+      var(--choc-bar) 0 26px,
+      #1c0f08 26px 30px);
+  margin: 0 0 1rem;
+}
+.bar-edge.bottom { margin: 1rem 0 0; }
+.wordmark {
+  margin: 0;
+  font-family: "Courier New", monospace;
+  font-weight: 900;
+  text-transform: uppercase;
+  font-size: 2.6rem;
+  line-height: .95;
+  letter-spacing: .02em;
+  color: var(--cream);
+  text-shadow: 3px 3px 0 #1c0f08;
+}
+.wordmark br { display: inline; }
+.tagline {
+  margin: .5rem 0 1.1rem;
+  font-family: "Courier New", monospace;
+  font-size: .78rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.title-card .big-q { font-size: 1.15rem; }
+.title-card .choco-input {
+  width: 100%;
+  text-align: center;
+  font-family: "Courier New", monospace;
+  letter-spacing: .05em;
+}
+
+/* ---- challenge banner on the click screen ---- */
+.challenge {
+  width: 100%;
+  max-width: 480px;
+  font-family: "Courier New", monospace;
+  font-size: .72rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: rgba(243, 229, 208, .5);
+  text-align: center;
+  border: 1px dashed rgba(217, 164, 91, .35);
+  padding: .45rem .5rem;
   box-sizing: border-box;
 }
 
 .screen {
-  min-height: 100vh;
-  display: flex;
+  display: none;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
 }
+.screen.active { display: flex; }
 
+.big-q { font-size: 1.4rem; }
 
-/*LOGO SWAP START*/
-.logo-swap {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  flex-shrink: 0;
+input.choco-input {
+  padding: .6rem 1rem;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: 2px solid var(--choc-highlight);
+  background: var(--choc-mid);
+  color: var(--cream);
+  outline: none;
+  width: 70%;
+}
+input.choco-input:focus { border-color: var(--accent); }
+
+button.choco-btn {
+  padding: .6rem 1.4rem;
+  font-size: 1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--choc-dark);
+  font-weight: 700;
   cursor: pointer;
 }
+button.choco-btn:disabled { opacity: .4; cursor: not-allowed; }
+button.choco-btn.ghost {
+  background: transparent;
+  color: var(--cream);
+  border: 2px solid var(--choc-highlight);
+}
 
-.logo-swap img {
+/* the chocolate bar (real image, 12x6 = 72 squares) */
+.choc-bar-wrap { position: relative; width: 100%; max-width: 520px; }
+.choc-bar {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  background: url(chocolate.png) center / cover no-repeat;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .45);
+  overflow: hidden;
+}
+/* overlay: canvas draws the bite marks on top of the image */
+.bite-layer {
   position: absolute;
   inset: 0;
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  transition: opacity 0.25s;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-
-.logo-swap .logo-b {
+.hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(0, 0, 0, .78);
+  color: var(--cream);
+  padding: .5rem 1rem;
+  border-radius: 8px;
+  font-size: .9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
   opacity: 0;
 }
+.hint.show { opacity: 1; }
 
-.logo-swap:hover .logo-a,
-.logo-swap.swapped .logo-a {
-  opacity: 0;
+/* crunchy counter */
+.crunch-count {
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.crunch-label { font-size: .85rem; opacity: .7; }
+
+/* combo + frenzy */
+.combo {
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--cream);
+  letter-spacing: .08em;
+  min-height: 1.4rem;
+}
+.combo.frenzy { color: var(--accent); }
+.choc-bar.frenzy { box-shadow: 0 0 24px rgba(217, 164, 91, .55); }
+
+/* falling crumbs */
+.crumbs { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.crum {
+  position: absolute;
+  width: 5px;
+  height: 7px;
+  background: #3a2415;
+  border-radius: 1px;
+  opacity: .9;
 }
 
-.logo-swap:hover .logo-b,
-.logo-swap.swapped .logo-b {
-  opacity: 1;
+/* leaderboard */
+.choco-board { width: 100%; max-width: 360px; border-collapse: collapse; }
+.choco-board td {
+  padding: .35rem .6rem;
+  border-bottom: 1px solid rgba(243, 229, 208, .15);
+  text-align: left;
 }
+.choco-board td:last-child { text-align: right; color: var(--accent); font-weight: 700; }
+.choco-board tr:first-child td { font-size: 1.05rem; }
+.board-empty { opacity: .6; }
 
-/*LOGO SWAP END*/
+.btn-row { display: flex; gap: .8rem; }
 
-
-/*GUESTBOOK START*/
-
-
-/*GUESTBOOK END*/
+/* race vs judges */
+.race {
+  width: 100%;
+  max-width: 480px;
+  display: flex;
+  gap: 1rem;
+  margin-top: .6rem;
+  flex-wrap: wrap;
+}
+.race-col {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.race-head {
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  font-size: .85rem;
+  color: var(--accent);
+  margin-bottom: .4rem;
+}
+.race-head span { color: var(--cream); font-size: 1rem; }
+.race-head span.dim { opacity: .65; }
+.judge-face {
+  margin: .6rem 0;
+  border: 3px solid #5a3323;
+  border-radius: 10px;
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  background: #1c0f08;
+}
+.choc-bar.race-bar {
+  cursor: pointer;
+  margin-bottom: .4rem;
+}
+.race-status {
+  font-size: .75rem;
+  opacity: .7;
+  font-family: "Courier New", monospace;
+  min-height: 1rem;
+}
+.race-vs {
+  font-family: "Courier New", monospace;
+  font-weight: 900;
+  font-size: 1.2rem;
+  color: var(--choc-dark);
+  align-self: center;
+  text-transform: uppercase;
+}
+#race-result {
+  font-weight: 800;
+  color: var(--accent);
+  font-size: 1.1rem;
+  text-align: center;
+}
+.dim { opacity: .6; }

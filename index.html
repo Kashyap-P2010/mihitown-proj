@@ -1,21 +1,598 @@
 <!DOCTYPE html>
-<html>
-
+<html lang="en">
 <head>
-  <title>raghav.beer</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>chocolate.clicker</title>
   <link rel="stylesheet" href="style.css">
-
 </head>
+<body class="choco-page">
 
-<body>
-  <div class="hero">
-    <main>
-      <p>How many days till raghav can drink?</p>
-      <p id="demo"></p>
-    </main>
-  </div>
+  <header class="site-strip"><span>choco·clicker</span><span>est. 2026</span></header>
 
+  <!-- 1. ask for name -->
+  <section class="screen" id="screen-name">
+    <div class="title-card">
+      <div class="bar-edge"></div>
+      <h2 class="wordmark">chocolate<br>clicker</h2>
+      <p class="tagline">bite the bar · top the board</p>
+      <p class="big-q">what's your name, chocaholic?</p>
+      <input class="choco-input" id="name-input" maxlength="24" placeholder="type it..." autofocus>
+      <div class="btn-row wide">
+        <button class="choco-btn" id="btn-start">let's eat</button>
+        <button class="choco-btn ghost" id="btn-1v1">1v1 vs judges</button>
+      </div>
+      <div class="bar-edge bottom"></div>
+    </div>
+  </section>
 
+  <!-- 2. are you hungry -->
+  <section class="screen" id="screen-hungry">
+    <p class="big-q" id="hungry-text">are you hungry?</p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-hungry-yes">yes, starving</button>
+      <button class="choco-btn ghost" id="btn-hungry-no">nope</button>
+    </div>
+  </section>
+
+  <!-- 3. clicking -->
+  <section class="screen" id="screen-click">
+    <div class="choc-bar-wrap">
+      <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar">
+        <canvas id="bite-layer" class="bite-layer"></canvas>
+        <div class="crumbs" id="crumbs"></div>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="challenge" id="challenge"></div>
+    <div>
+      <div class="crunch-count" id="crunch-count">0</div>
+      <div class="crunch-label">crunches so far</div>
+      <div class="combo" id="combo"></div>
+    </div>
+    <button class="choco-btn" id="btn-finish">i'm satisfied — finish</button>
+  </section>
+
+  <!-- 4. still hungry -->
+  <section class="screen" id="screen-still">
+    <p class="big-q" id="still-text">are you still hungry?</p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-still-yes">yes — more choco</button>
+      <button class="choco-btn ghost" id="btn-still-no">no, i'm full</button>
+    </div>
+  </section>
+
+  <!-- 5. leaderboard -->
+  <section class="screen" id="screen-board">
+    <p class="big-q" id="board-title"></p>
+    <table class="choco-board"><tbody id="board-body"></tbody></table>
+    <p class="board-empty" id="board-empty" style="display:none">no scores yet — you could be #1</p>
+    <button class="choco-btn ghost" id="btn-again">eat again</button>
+  </section>
+
+  <!-- 6. 1v1 race vs the judges -->
+  <section class="screen" id="screen-race">
+    <div class="challenge" id="challenge-race">level 1 — beat a judge's eating speed</div>
+    <div class="race">
+      <div class="race-col">
+        <div class="race-head">YOU <span class="race-score" id="you-score">0</span></div>
+        <div class="choc-bar race-bar" id="you-bar" role="button" tabindex="0" aria-label="your chocolate bar">
+          <canvas id="you-canvas" class="bite-layer"></canvas>
+          <div class="crumbs" id="you-crumbs"></div>
+        </div>
+        <div class="race-status" id="you-status">click to eat!</div>
+      </div>
+      <div class="race-vs">VS</div>
+      <div class="race-col">
+        <div class="race-head">JUDGE <span class="race-score dim" id="judge-score">0</span></div>
+        <div class="judge-face" id="judge-face"><img id="judge-img" src="judge.png" alt="judge"></div>
+        <div class="choc-bar race-bar" id="judge-bar" aria-label="judge's chocolate bar">
+          <canvas id="judge-canvas" class="bite-layer"></canvas>
+        </div>
+        <div class="race-status" id="judge-status">the judge is eating...</div>
+      </div>
+    </div>
+    <p class="big-q" id="race-result"></p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-rematch">rematch</button>
+      <button class="choco-btn ghost" id="btn-race-exit">back to menu</button>
+    </div>
+  </section>
+
+  <script>
+    const COLS = 12, ROWS = 6;
+    const CELLS = COLS * ROWS; // 72 squares, matching the chocolate.png grid
+    let name = "";
+    let crunches = 0;
+    let combo = 0;
+    let lastBiteTime = 0;
+    let comboTimer = null;
+    const COMBO_WINDOW = 2000; // ms between bites to keep the combo
+    const FRENZY_AT = 5;        // combo that triggers frenzy
+    const BAR_BONUS = 10;       // crunches for clearing a whole bar
+    let audioCtx = null;
+
+    const $ = id => document.getElementById(id);
+    const screens = ["name", "hungry", "click", "still", "board", "race"];
+
+    // ---- random challenge each round ----
+    const CHALLENGES = [
+      { label: "hit a x10 combo this round", test: c => c.maxCombo >= 10, reward: 20 },
+      { label: "eat a whole bar in under 30s", test: c => c.fastClear, reward: 30 },
+      { label: "hit a x20 combo this round", test: c => c.maxCombo >= 20, reward: 40 },
+    ];
+    let challenge = null;
+    let maxCombo = 0;
+    let fastClear = false;
+
+    function newChallenge() {
+      challenge = CHALLENGES[(Math.random() * CHALLENGES.length) | 0];
+      maxCombo = 0;
+      fastClear = false;
+      $("challenge").textContent = "challenge: " + challenge.label;
+    }
+
+    function show(screen) {
+      for (const s of screens) $("screen-" + s).classList.toggle("active", s === screen);
+    }
+
+    // ---- chewing overlay: canvas draws realistic bites over the image ----
+    const bar = $("choc-bar");
+    const canvas = $("bite-layer");
+    const ctx = canvas.getContext("2d");
+    const cells = new Array(CELLS).fill(false);
+    const biteShapes = new Array(CELLS).fill(null);
+
+    let hintTimer = null;
+    function showHint(msg) {
+      const h = $("hint");
+      h.textContent = msg;
+      h.classList.add("show");
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => h.classList.remove("show"), 1600);
+    }
+
+    function sizeCanvas() {
+      const r = bar.getBoundingClientRect();
+      if (r.width === 0) return; // click screen not visible yet
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
+    }
+
+    // one bite = a few overlapping round scoops around the clicked square (jagged, like real teeth)
+    function makeBite() {
+      const n = 5 + (Math.random() * 3 | 0);
+      const pts = [];
+      for (let k = 0; k < n; k++) {
+        pts.push({
+          dx: Math.random() * 0.9 - 0.45,
+          dy: Math.random() * 0.72 - 0.36,
+          r: 0.35 + Math.random() * 0.5,
+        });
+      }
+      return pts;
+    }
+
+    function drawBite(i, cw, ch) {
+      const shape = biteShapes[i];
+      if (!shape) return;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      const cx = c * cw + cw / 2, cy = r * ch + ch / 2;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cw * 1.15);
+      g.addColorStop(0, "#100803");
+      g.addColorStop(1, "#2a1810");
+      ctx.fillStyle = g;
+      for (const p of shape) {
+        ctx.beginPath();
+        ctx.arc(cx + p.dx * cw, cy + p.dy * ch, p.r * cw, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function redraw() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      // clip to the bar's rounded corners
+      const rad = 12;
+      ctx.beginPath();
+      ctx.moveTo(rad, 0);
+      ctx.arcTo(w, 0, w, h, rad);
+      ctx.arcTo(w, h, 0, h, rad);
+      ctx.arcTo(0, h, 0, 0, rad);
+      ctx.arcTo(0, 0, w, 0, rad);
+      ctx.closePath();
+      ctx.clip();
+      const cw = w / COLS, ch = h / ROWS;
+      for (let i = 0; i < CELLS; i++) if (cells[i]) drawBite(i, cw, ch);
+      ctx.restore();
+    }
+
+    // realistic rule: only chew from edges/corners, or next to already-chewed spots
+    function biteable(i) {
+      if (cells[i]) return false;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      if (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) return true;
+      const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+      return D.some(([dr, dc]) => {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+        return cells[nr * COLS + nc];
+      });
+    }
+
+    function bite(idx) {
+      biteShapes[idx] = makeBite();
+      cells[idx] = true;
+      redraw();
+      crunches++;
+      $("crunch-count").textContent = crunches;
+      spawnCrumbs(idx);
+      bumpCombo();
+      crunch();
+      if (cells.every(Boolean)) {
+        setTimeout(() => {
+          crunches += BAR_BONUS;
+          $("crunch-count").textContent = crunches;
+          fastClear = fastClear || (Date.now() - barStartAt < 30000);
+          refillBar();
+          showHint("+" + BAR_BONUS + " bonus \u2014 whole bar!");
+        }, 600);
+      }
+    }
+
+    function resetGameState() {
+      crunches = 0;
+      combo = 0;
+      clearTimeout(comboTimer);
+      $("combo").textContent = "";
+      $("combo").classList.remove("frenzy");
+      bar.classList.remove("frenzy");
+      $("crunch-count").textContent = "0";
+      newChallenge();
+      barStartAt = Date.now();
+    }
+
+    function bumpCombo() {
+      const now = Date.now();
+      combo = (now - lastBiteTime <= COMBO_WINDOW) ? combo + 1 : 1;
+      lastBiteTime = now;
+      if (combo > maxCombo) maxCombo = combo;
+      const el = $("combo");
+      el.classList.toggle("frenzy", combo >= FRENZY_AT);
+      bar.classList.toggle("frenzy", combo >= FRENZY_AT);
+      el.textContent = combo >= 2 ? "combo x" + combo : "";
+      clearTimeout(comboTimer);
+      comboTimer = setTimeout(() => {
+        combo = 0;
+        el.textContent = "";
+        el.classList.remove("frenzy");
+        bar.classList.remove("frenzy");
+      }, COMBO_WINDOW);
+    }
+
+    // falling crumb particles (DOM, short + rigid, no fancy animation)
+    function spawnCrumbs(idx) {
+      const host = $("crumbs");
+      const r = Math.floor(idx / COLS), c = idx % COLS;
+      for (let k = 0; k < 4; k++) {
+        const cr = document.createElement("div");
+        cr.className = "crum";
+        const left = ((c + 0.3 + Math.random() * 0.4) / COLS) * 100;
+        const top = ((r + 0.8) / ROWS) * 100;
+        cr.style.left = left + "%";
+        cr.style.top = top + "%";
+        host.appendChild(cr);
+        // rigid fall: 600ms linear drop + fade, then remove
+        cr.style.transition = "transform .6s linear, opacity .6s linear";
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          cr.style.transform = "translateY(90px)";
+          cr.style.opacity = "0";
+        }));
+        setTimeout(() => cr.remove(), 700);
+      }
+    }
+
+    function refillBar() {
+      for (let i = 0; i < CELLS; i++) { cells[i] = false; biteShapes[i] = null; }
+      redraw();
+      barStartAt = Date.now();
+      showHint("fresh bar \u2014 start from the corners");
+    }
+
+    window.addEventListener("resize", sizeCanvas);
+
+    // ---- crunch sound: your crunch.mp3 clip, played 800ms after the click ----
+    const DELAY = 0.8; // seconds between click and sound
+    let crunchBuffer = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        // preload crunch.mp3 so the first click is instant
+        fetch("/sounds/crunch.mp3")
+          .then(r => r.arrayBuffer())
+          .then(ab => audioCtx.decodeAudioData(ab))
+          .then(buf => { crunchBuffer = buf; })
+          .catch(e => console.log("crunch.mp3 load failed", e));
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function crunch() {
+      ensureAudio();
+      if (!crunchBuffer) return; // still decoding; next click will work
+      const src = audioCtx.createBufferSource();
+      src.buffer = crunchBuffer;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.9;
+      src.connect(gain); gain.connect(audioCtx.destination);
+      src.start(audioCtx.currentTime + DELAY); // whole clip, from 800ms to the end
+    }
+
+    // ---- bite where you clicked (edges only, chews inward) ----
+    function cellFromEvent(e) {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(x / (rect.width / COLS))));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(y / (rect.height / ROWS))));
+      return row * COLS + col;
+    }
+    function crunchAt(e) {
+      const idx = cellFromEvent(e);
+      if (cells[idx]) { crunch(); return; } // already chewed there — just crunch
+      if (!biteable(idx)) {
+        showHint("can't reach the middle \u2014 start from a corner or the edges!");
+        crunch();
+        return;
+      }
+      bite(idx);
+    }
+    bar.addEventListener("click", crunchAt);
+    bar.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        // keyboard: pick a random legal bite spot
+        const open = [];
+        for (let i = 0; i < CELLS; i++) if (biteable(i)) open.push(i);
+        if (!open.length) return;
+        bite(open[Math.floor(Math.random() * open.length)]);
+      }
+    });
+
+    // ---- flow wiring ----
+    function rankFor(score) {
+      if (score >= 300) return "chocolate god";
+      if (score >= 150) return "chocaholic";
+      if (score >= 60) return "bar biter";
+      if (score >= 25) return "choco fan";
+      if (score >= 10) return "snacker";
+      return "choc nibbler";
+    }
+
+    function start() {
+      name = $("name-input").value.trim() || "mystery";
+      resetGameState();
+      show("hungry");
+    }
+    $("btn-start").addEventListener("click", start);
+    $("name-input").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+
+    $("btn-hungry-yes").addEventListener("click", () => {
+      refillBar();
+      show("click");
+      requestAnimationFrame(sizeCanvas);
+    });
+    $("btn-hungry-no").addEventListener("click", function firstNo() {
+      if (this.dataset.confirm === "1") {
+        this.dataset.confirm = "";
+        $("hungry-text").textContent = "are you hungry?";
+        this.textContent = "nope";
+        showBoard("zero crunches — you're a legend");
+        return;
+      }
+      this.dataset.confirm = "1";
+      $("hungry-text").textContent = `${name}, really not hungry?`;
+      this.textContent = "ok, show me the leaderboard";
+    });
+
+    $("btn-finish").addEventListener("click", () => {
+      $("still-text").textContent = crunches === 0
+        ? "you finished without a single crunch. are you sure?"
+        : `${name}, are you still hungry?`;
+      show("still");
+    });
+    $("btn-still-yes").addEventListener("click", () => {
+      refillBar();
+      show("click");
+      requestAnimationFrame(sizeCanvas);
+    });
+    $("btn-still-no").addEventListener("click", async () => {
+      let reward = 0;
+      if (challenge && challenge.test({ maxCombo, fastClear })) {
+        reward = challenge.reward;
+        crunches += reward;
+        $("crunch-count").textContent = crunches;
+      }
+      if (crunches > 0) {
+        try {
+          await fetch("/api/score", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, score: crunches }),
+          });
+        } catch (e) { console.log("score submit failed:", e); }
+      }
+      const bits = [];
+      bits.push(`${name} finished with ${crunches} crunches`);
+      if (reward) bits.push("challenge cleared +" + reward);
+      bits.push(rankFor(crunches));
+      showBoard(bits.join(" \u2014 "));
+    });
+    $("btn-again").addEventListener("click", () => {
+      resetGameState();
+      show("hungry");
+    });
+
+    async function showBoard(title) {
+      $("board-title").textContent = title;
+      const body = $("board-body");
+      body.innerHTML = "";
+      $("board-empty").style.display = "block";
+      $("board-empty").textContent = "no scores yet — you could be #1";
+      try {
+        const rows = await fetch("/api/leaderboard").then(r => r.json());
+        if (rows.length) {
+          $("board-empty").style.display = "none";
+          rows.forEach((r, i) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${i + 1}.</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td>`;
+            body.appendChild(tr);
+          });
+        }
+      } catch (e) {
+        $("board-empty").textContent = "leaderboard unavailable (is the server running?)";
+      }
+      show("board");
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    // ---- 1v1 race mode: self-contained, two independent bars ----
+    const raceModels = {
+      you: { canvas: $("you-canvas"), ctx: $("you-canvas").getContext("2d"), cells: new Array(CELLS).fill(false), shapes: new Array(CELLS).fill(null), scoreEl: $("you-score"), statusEl: $("you-status"), crumbs: $("you-crumbs") },
+      judge: { canvas: $("judge-canvas"), ctx: $("judge-canvas").getContext("2d"), cells: new Array(CELLS).fill(false), shapes: new Array(CELLS).fill(null), scoreEl: $("judge-score"), statusEl: $("judge-status") },
+    };
+    let raceWinner = null;
+    let judgeTimer = null;
+
+    function raceRedraw(who) {
+      const m = raceModels[who];
+      const w = m.canvas.clientWidth, h = m.canvas.clientHeight;
+      if (!w || !h) return;
+      const dpr = window.devicePixelRatio || 1;
+      m.canvas.width = w * dpr;
+      m.canvas.height = h * dpr;
+      m.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.ctx.clearRect(0, 0, w, h);
+      m.ctx.save();
+      const rad = 12;
+      m.ctx.beginPath();
+      m.ctx.moveTo(rad, 0);
+      m.ctx.arcTo(w, 0, w, h, rad);
+      m.ctx.arcTo(w, h, 0, h, rad);
+      m.ctx.arcTo(0, h, 0, 0, rad);
+      m.ctx.arcTo(0, 0, w, 0, rad);
+      m.ctx.closePath();
+      m.ctx.clip();
+      const cw = w / COLS, ch = h / ROWS;
+      for (let i = 0; i < CELLS; i++) {
+        if (m.shapes[i]) {
+          const r = Math.floor(i / COLS), c = i % COLS;
+          const cx = c * cw + cw / 2, cy = r * ch + ch / 2;
+          const g = m.ctx.createRadialGradient(cx, cy, 0, cx, cy, cw * 1.15);
+          g.addColorStop(0, "#100803");
+          g.addColorStop(1, "#2a1810");
+          m.ctx.fillStyle = g;
+          for (const p of m.shapes[i]) {
+            m.ctx.beginPath();
+            m.ctx.arc(cx + p.dx * cw, cy + p.dy * ch, p.r * cw, 0, Math.PI * 2);
+            m.ctx.fill();
+          }
+        }
+      }
+      m.ctx.restore();
+    }
+
+    function raceBiteable(m, i) {
+      if (m.cells[i]) return false;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      if (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) return true;
+      const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+      return D.some(([dr, dc]) => {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+        return m.cells[nr * COLS + nc];
+      });
+    }
+
+    function raceBite(who, idx) {
+      const m = raceModels[who];
+      if (m.cells[idx]) return;
+      m.shapes[idx] = makeBite();
+      m.cells[idx] = true;
+      m.scoreEl.textContent = Number(m.scoreEl.textContent) + 1;
+      raceRedraw(who);
+      if (who === "you") spawnCrumbs(idx);
+      crunch();
+      if (m.cells.every(Boolean)) {
+        raceWinner = who;
+        $("race-result").textContent = who.toUpperCase() + " wins!";
+        stopJudge();
+        setTimeout(() => show("board"), 1200);
+      }
+    }
+
+    function judgeTick() {
+      const m = raceModels.judge;
+      const legal = [];
+      for (let i = 0; i < CELLS; i++) if (raceBiteable(m, i)) legal.push(i);
+      if (!legal.length) return;
+      raceBite("judge", legal[Math.floor(Math.random() * legal.length)]);
+    }
+
+    function stopJudge() { if (judgeTimer) clearInterval(judgeTimer); }
+    function startJudge() { stopJudge(); judgeTimer = setInterval(judgeTick, 120); }
+
+    function initRace() {
+      raceWinner = null;
+      for (const who of ["you", "judge"]) {
+        const m = raceModels[who];
+        m.cells.fill(false);
+        m.shapes.fill(null);
+        m.scoreEl.textContent = "0";
+        raceRedraw(who);
+        if (m.crumbs) m.crumbs.innerHTML = "";
+      }
+      $("race-result").textContent = "";
+      stopJudge();
+      startJudge();
+      show("race");
+    }
+
+    // you click handler
+    $("you-bar").addEventListener("click", e => {
+      if (raceWinner) return;
+      const m = raceModels.you;
+      const rect = m.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(x / (rect.width / COLS))));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(y / (rect.height / ROWS))));
+      const idx = row * COLS + col;
+      if (raceBiteable(m, idx)) raceBite("you", idx);
+      else showHint("can't reach the middle \u2014 start from a corner!");
+    });
+    $("you-bar").addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        const m = raceModels.you;
+        const legal = [];
+        for (let i = 0; i < CELLS; i++) if (raceBiteable(m, i)) legal.push(i);
+        if (!legal.length) return;
+        raceBite("you", legal[Math.floor(Math.random() * legal.length)]);
+      }
+    });
+    $("btn-rematch").addEventListener("click", initRace);
+    $("btn-race-exit").addEventListener("click", () => { stopJudge(); show("board"); });
+    $("btn-1v1").addEventListener("click", initRace);
+    window.addEventListener("resize", () => { raceRedraw("you"); raceRedraw("judge"); });
+
+    show("name");
+  </script>
 </body>
-
 </html>
