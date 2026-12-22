@@ -29,7 +29,9 @@
   <!-- 3. clicking -->
   <section class="screen" id="screen-click">
     <div class="choc-bar-wrap">
-      <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar"></div>
+      <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar">
+        <div class="cell-layer" id="cell-layer"></div>
+      </div>
       <div class="bar-note" id="bar-note">new bar!</div>
     </div>
     <div>
@@ -57,7 +59,8 @@
   </section>
 
   <script>
-    const CELLS = 12; // 3x4 bar
+    const COLS = 12, ROWS = 6;
+    const CELLS = COLS * ROWS; // 72 squares, matching the chocolate.png grid
     let name = "";
     let crunches = 0;
     let nextCell = 0;
@@ -70,14 +73,15 @@
       for (const s of screens) $("screen-" + s).classList.toggle("active", s === screen);
     }
 
-    // ---- build the bar ----
+    // ---- build the chew overlay (one cell per image square) ----
     const bar = $("choc-bar");
+    const layer = $("cell-layer");
     for (let i = 0; i < CELLS; i++) {
       const c = document.createElement("div");
       c.className = "cell";
-      bar.appendChild(c);
+      layer.appendChild(c);
     }
-    const cells = [...bar.children];
+    const cells = [...layer.children];
 
     function refillBar() {
       nextCell = 0;
