@@ -1,10 +1,8 @@
-/* style.css — Comic Sans white card with black border over chocolate grid */
 *,
 *::before,
 *::after {
   box-sizing: border-box;
 }
-
 html,
 body.choco-page {
   margin: 0;
@@ -16,7 +14,6 @@ body.choco-page {
   cursor: url("assets/cursor-default.png") 5 2, auto;
   overflow-x: hidden;
 }
-
 body.choco-page {
   display: flex;
   align-items: center;
@@ -25,14 +22,13 @@ body.choco-page {
   position: relative;
 }
 
-/* Custom chocolate pointer cursor on interactive elements */
 button,
 [role="button"],
 .choco-bg-grid.playable .choco-cell:not(.eaten) {
   cursor: url("assets/cursor-pointer.png") 10 2, pointer;
 }
 
-/* Full-screen grid of chocolate cells */
+
 .choco-bg-grid {
   position: fixed;
   inset: 0;
@@ -43,11 +39,9 @@ button,
   user-select: none;
   pointer-events: none;
 }
-
 .choco-bg-grid.playable {
   pointer-events: auto;
 }
-
 .choco-cell {
   width: 100%;
   height: 100%;
@@ -55,21 +49,19 @@ button,
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
-
 .choco-bg-grid.playable .choco-cell:not(.eaten):hover {
   opacity: 0.9;
 }
-
-/* Consumed cell switches to assets/bitemark.jpeg */
 .choco-cell.eaten {
   background-color: #1f110b;
   background-image: url("assets/bitemark.jpeg");
   background-size: cover;
   background-position: center;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
   pointer-events: none;
 }
 
-/* Centered white card div matching the original site style */
+
 .choco-card {
   position: relative;
   z-index: 10;
@@ -82,7 +74,6 @@ button,
   color: black;
   text-align: center;
 }
-
 .screen {
   display: none;
   flex-direction: column;
@@ -102,7 +93,6 @@ button,
   color: black;
   word-break: break-word;
 }
-
 .sub-msg {
   margin: 0;
   font-weight: normal;
@@ -134,8 +124,6 @@ input.choco-input::placeholder {
   gap: 10px;
   flex-wrap: wrap;
 }
-
-/* Plain buttons matching Comic Sans white/black UI */
 button.choco-btn {
   font-family: inherit;
   padding: 8px 18px;
@@ -154,7 +142,6 @@ button.choco-btn:active {
   background: #d4d4d4;
 }
 
-/* Gameplay stats inside card */
 .game-stats {
   display: flex;
   justify-content: center;
@@ -162,34 +149,29 @@ button.choco-btn:active {
   width: 100%;
   flex-wrap: wrap;
 }
-
 .stat-box {
   display: flex;
   flex-direction: column;
   align-items: center;
   min-width: 120px;
 }
-
 .stat-value {
   font-size: clamp(2rem, 6vw, 3.5rem);
   font-weight: bold;
   color: black;
   line-height: 1.1;
 }
-
 .stat-label {
   font-weight: normal;
   font-size: 0.9rem;
   color: black;
 }
-
 .game-hint {
   margin: 0;
   font-weight: bold;
   font-size: 1.25rem;
   color: black;
 }
-
 .bar-note {
   font-size: 0.95rem;
   font-weight: bold;
@@ -200,15 +182,20 @@ button.choco-btn:active {
 .bar-note.show {
   opacity: 1;
 }
+.pb-msg {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: bold;
+  color: black;
+}
 
-/* Leaderboard table */
+
 .choco-board {
   width: 100%;
   border-collapse: collapse;
   background: white;
   border: 2px solid black;
 }
-
 .choco-board th,
 .choco-board td {
   padding: 8px 10px;
@@ -216,30 +203,26 @@ button.choco-btn:active {
   text-align: left;
   color: black;
 }
-
 .choco-board th {
   background: #f2f2f2;
   border-bottom: 2px solid black;
   font-size: 0.9rem;
 }
-
 .choco-board th:last-child,
 .choco-board td:last-child {
   text-align: right;
   font-weight: bold;
 }
-
 .board-empty {
   color: black;
   font-weight: normal;
   margin: 0;
 }
 
-/* Popup modal matching card style */
+
 .popup-backdrop[hidden] {
   display: none;
 }
-
 .popup-backdrop {
   position: fixed;
   inset: 0;
@@ -250,7 +233,6 @@ button.choco-btn:active {
   justify-content: center;
   padding: 16px;
 }
-
 .popup-box {
   background: white;
   border: 3px solid black;
@@ -265,13 +247,22 @@ button.choco-btn:active {
   gap: 12px;
   color: black;
 }
-
 .popup-img {
   max-width: 100%;
   max-height: 220px;
   object-fit: contain;
 }
-
+.popup-fallback[hidden] {
+  display: none;
+}
+.popup-fallback {
+  font-size: 2.2rem;
+  font-weight: bold;
+  padding: 12px 22px;
+  border: 2px dashed black;
+  border-radius: 8px;
+  background: #f7efe8;
+}
 .popup-caption {
   margin: 0;
   font-size: 1rem;
@@ -279,19 +270,17 @@ button.choco-btn:active {
   color: black;
 }
 
-/* Card wobble during speed-clicking or final 5 seconds */
+
 @keyframes card-wobble {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
   25% { transform: translate(-3px, 2px) rotate(-0.8deg); }
   50% { transform: translate(3px, -2px) rotate(0.8deg); }
   75% { transform: translate(-2px, -1px) rotate(-0.5deg); }
 }
-
 .choco-card.wobble {
   animation: card-wobble 0.16s infinite;
 }
 
-/* Floating assets/nom.png image spawned at click position */
 @keyframes nom-pop {
   0% {
     opacity: 1;
@@ -306,7 +295,6 @@ button.choco-btn:active {
     transform: translate(-50%, -170%) rotate(var(--nom-tilt, 0deg)) scale(0.95);
   }
 }
-
 .floating-nom {
   position: fixed;
   width: 64px;
@@ -316,27 +304,27 @@ button.choco-btn:active {
   z-index: 30;
   animation: nom-pop 0.65s ease-out forwards;
 }
+.floating-nom-text {
+  width: auto;
+  height: auto;
+  padding: 4px 10px;
+  background: white;
+  border: 2px solid black;
+  border-radius: 6px;
+  font-size: 1.05rem;
+  font-weight: bold;
+  color: black;
+}
 
-/* Bouncy score counter pop (#7) */
 @keyframes score-pop {
   0% { transform: scale(1); }
   40% { transform: scale(1.28); }
   100% { transform: scale(1); }
 }
-
 .stat-value.pop {
   animation: score-pop 0.16s ease-out;
 }
 
-/* Personal best roast message (#8) */
-.pb-msg {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: bold;
-  color: black;
-}
-
-/* Chocolate rain on new personal best */
 @keyframes choco-rain-fall {
   0% {
     transform: translateY(-48px) rotate(0deg);
@@ -350,7 +338,6 @@ button.choco-btn:active {
     opacity: 0;
   }
 }
-
 .choco-rain-piece {
   position: fixed;
   top: 0;

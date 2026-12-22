@@ -1,22 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>aRe yOu hUnGRYRYRY?!!?!</title>
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body class="choco-page">
-
-  <!-- Full-screen chocolate grid background (also the clickable cells during gameplay) -->
   <div class="choco-bg-grid" id="choco-grid" aria-label="chocolate bar background"></div>
 
-  <!-- Centered single card div whose contents swap between screens -->
   <div class="choco-card" id="choco-card">
-
-    <!-- 1. Start screen: title + namebar + Yes/No -->
     <section class="screen active" id="screen-start">
       <h1 class="silly-title">aRe yOu hUnGRYRYRY?!!?!</h1>
       <p class="sub-msg" id="start-msg">enter your name before touching my chocolate</p>
@@ -27,7 +20,6 @@
       </div>
     </section>
 
-    <!-- 2. Gameplay screen: countdown timer + chocolates consumed -->
     <section class="screen" id="screen-game">
       <h1 class="silly-title" id="game-title">eAt ThE cHoCoLaTe!!</h1>
       <div class="game-stats">
@@ -44,7 +36,6 @@
       <div class="bar-note" id="bar-note">new chocolate bar!!</div>
     </section>
 
-    <!-- 3. Still hungry screen -->
     <section class="screen" id="screen-still">
       <h1 class="silly-title" id="still-title">aRe yOu sTiLL hUnGRYRYRY?!!?!</h1>
       <p class="sub-msg" id="still-score-msg">chocolates consumed: 0</p>
@@ -56,7 +47,6 @@
       </div>
     </section>
 
-    <!-- 4. Leaderboard screen -->
     <section class="screen" id="screen-board">
       <h1 class="silly-title">cHoCoLaTe lEaDeRbOaRd</h1>
       <p class="sub-msg" id="board-summary"></p>
@@ -75,22 +65,23 @@
         <button class="choco-btn" id="btn-again" type="button">Eat Again</button>
       </div>
     </section>
-
   </div>
 
-  <!-- Silly popup when clicking Yes without a name -->
   <div class="popup-backdrop" id="name-popup" role="dialog" aria-modal="true" aria-labelledby="popup-caption" hidden>
     <div class="popup-box">
       <img class="popup-img" id="popup-img" src="assets/img1.png" alt="silly enter your name popup">
+      <div class="popup-fallback" id="popup-fallback" hidden>🍫?!</div>
       <p class="popup-caption" id="popup-caption">HEY!! put your name in the namebar first!!</p>
       <button class="choco-btn" id="btn-popup-close" type="button">ok sorry</button>
     </div>
   </div>
 
+
   <script>
     const ROUND_SECONDS = 30;
     const CELL_TARGET_PX = 64;
     const PB_STORAGE_KEY = "choco_best_score";
+    const CRUNCH_DELAY = 0.8;
 
     let playerName = "";
     let crunches = 0;
@@ -98,34 +89,37 @@
     let timeLeft = ROUND_SECONDS;
     let timerId = null;
     let freezeTimeoutId = null;
+    let wobbleTimerId = null;
     let roundStarted = false;
     let gameActive = false;
     let noConfirmCount = 0;
     let noHoverSwaps = 0;
     let recentClicks = [];
-    let wobbleTimerId = null;
     let sessionBestSnapshot = getStoredBest();
     let audioCtx = null;
-
-    function getStoredBest() {
-      try {
-        const v = Number(localStorage.getItem(PB_STORAGE_KEY));
-        return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
-      } catch (e) {
-        return 0;
-      }
-    }
-
-    function saveStoredBest(score) {
-      try {
-        localStorage.setItem(PB_STORAGE_KEY, String(score));
-      } catch (e) { /* storage optional */ }
-    }
+    let crunchBuffer = null;
 
     const $ = id => document.getElementById(id);
     const grid = $("choco-grid");
     const card = $("choco-card");
     const screens = ["start", "game", "still", "board"];
+
+    function getStoredBest() {
+      try {
+        const v = Number(localStorage.getItem(PB_STORAGE_KEY));
+        return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+      } catch (err) {
+        console.warn("localStorage read failed:", err);
+        return 0;
+      }
+    }
+    function saveStoredBest(score) {
+      try {
+        localStorage.setItem(PB_STORAGE_KEY, String(score));
+      } catch (err) {
+        console.warn("localStorage write failed:", err);
+      }
+    }
 
     function showScreen(name) {
       for (const s of screens) {
@@ -133,7 +127,6 @@
       }
       updateTabTitle(name);
     }
-
     function updateTabTitle(screen) {
       if (screen === "start") {
         document.title = "aRe yOu hUnGRYRYRY?!!?!";
@@ -148,7 +141,7 @@
       }
     }
 
-    // ---- Build / maintain full-viewport chocolate grid ----
+
     function buildGrid() {
       const cols = Math.max(4, Math.ceil(window.innerWidth / CELL_TARGET_PX));
       const rows = Math.max(4, Math.ceil(window.innerHeight / CELL_TARGET_PX));
@@ -172,13 +165,11 @@
         }
       }
     }
-
     function resetGridCells() {
       for (const cell of grid.children) {
         cell.classList.remove("eaten");
       }
     }
-
     function setGridPlayable(playable) {
       grid.classList.toggle("playable", playable);
     }
@@ -186,9 +177,6 @@
     buildGrid();
     window.addEventListener("resize", buildGrid);
 
-    // ---- Audio: crunch.mp3 from main branch, played 800ms after click ----
-    const DELAY = 0.8;
-    let crunchBuffer = null;
 
     function ensureAudio() {
       if (!audioCtx) {
@@ -197,7 +185,7 @@
           .then(r => r.arrayBuffer())
           .then(ab => audioCtx.decodeAudioData(ab))
           .then(buf => { crunchBuffer = buf; })
-          .catch(e => console.log("crunch.mp3 load failed", e));
+          .catch(err => console.log("crunch.mp3 load failed", err));
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
     }
@@ -207,12 +195,12 @@
       if (!crunchBuffer) return;
       const src = audioCtx.createBufferSource();
       src.buffer = crunchBuffer;
-      src.playbackRate.value = 0.85 + Math.random() * 0.4; // unhinged pitch randomizer
+      src.playbackRate.value = 0.85 + Math.random() * 0.4;
       const gain = audioCtx.createGain();
       gain.gain.value = 0.9;
       src.connect(gain);
       gain.connect(audioCtx.destination);
-      src.start(audioCtx.currentTime + DELAY);
+      src.start(audioCtx.currentTime + CRUNCH_DELAY);
     }
 
     function playBonk() {
@@ -238,7 +226,7 @@
         { freq: 233.08, start: 0, dur: 0.25 },
         { freq: 220.00, start: 0.27, dur: 0.25 },
         { freq: 207.65, start: 0.54, dur: 0.25 },
-        { freq: 196.00, start: 0.81, dur: 0.55, droop: true },
+        { freq: 196.00, start: 0.81, dur: 0.55, droop: true }
       ];
       for (const n of notes) {
         const osc = audioCtx.createOscillator();
@@ -257,6 +245,7 @@
       }
     }
 
+
     function getSpeedRoast(totalCrunches, totalRounds) {
       const secs = Math.max(1, totalRounds) * ROUND_SECONDS;
       const rate = totalCrunches / secs;
@@ -267,10 +256,40 @@
       if (rate < 6) return `${rStr} choco/sec — feral choco goblin`;
       return `${rStr} choco/sec — seek medical help`;
     }
+    function getJudgement(count) {
+      if (count >= 120) return "SEEK HELP (keep going)";
+      if (count >= 80) return "literal vacuum cleaner";
+      if (count >= 50) return "are you okay??";
+      if (count >= 25) return "your dentist is watching";
+      if (count >= 10) return "okay calm down";
+      return "CHOMP CHOMP CHOMP!!";
+    }
+    function getNameEasterEgg(name) {
+      const n = name.trim().toLowerCase();
+      const eggs = {
+        raghav: "raghav?? wait 2198 days first lol",
+        kash: "ooh bossman entered the building",
+        chocolate: "eating yourself?! cannibalism!!",
+        choco: "eating yourself?! cannibalism!!",
+        dentist: "WAIT NO DON'T LOOK AT MY TEETH",
+        nobody: "ghost mode activated",
+        "no one": "ghost mode activated",
+        god: "even you can't resist chocolate",
+        mihi: "welcome to mihitown!!"
+      };
+      return eggs[n] || "";
+    }
+    function getPanicTitle(seconds) {
+      if (seconds === 5) return "FASTER!!";
+      if (seconds === 4) return "HURRY UP!!";
+      if (seconds === 3) return "EAT MOREEE!!";
+      if (seconds === 2) return "CHOMP FASTER!!";
+      if (seconds === 1) return "LAST SECOND!!";
+      return "eAt ThE cHoCoLaTe!!";
+    }
 
     function spawnChocolateRain() {
-      const count = 28;
-      for (let i = 0; i < count; i++) {
+      for (let i = 0; i < 28; i++) {
         const piece = document.createElement("img");
         piece.src = "assets/choco-cell.png";
         piece.alt = "";
@@ -288,15 +307,6 @@
       }
     }
 
-    function getJudgement(count) {
-      if (count >= 120) return "SEEK HELP (keep going)";
-      if (count >= 80) return "literal vacuum cleaner";
-      if (count >= 50) return "are you okay??";
-      if (count >= 25) return "your dentist is watching";
-      if (count >= 10) return "okay calm down";
-      return "CHOMP CHOMP CHOMP!!";
-    }
-
     function updateWobble() {
       const now = Date.now();
       recentClicks = recentClicks.filter(t => now - t < 1000);
@@ -306,43 +316,29 @@
     }
 
     function spawnFloatingNom(x, y) {
+      const tilt = Math.round((Math.random() - 0.5) * 30);
       const img = document.createElement("img");
       img.src = "assets/nom.png";
       img.alt = "";
       img.className = "floating-nom";
-      const tilt = Math.round((Math.random() - 0.5) * 30);
       img.style.left = `${x}px`;
       img.style.top = `${y}px`;
       img.style.setProperty("--nom-tilt", `${tilt}deg`);
-      img.addEventListener("error", () => img.remove());
+      img.addEventListener("error", () => {
+        img.remove();
+        const badge = document.createElement("span");
+        badge.className = "floating-nom floating-nom-text";
+        badge.textContent = "NOM!";
+        badge.style.left = `${x}px`;
+        badge.style.top = `${y}px`;
+        badge.style.setProperty("--nom-tilt", `${tilt}deg`);
+        badge.addEventListener("animationend", () => badge.remove());
+        document.body.appendChild(badge);
+        setTimeout(() => badge.remove(), 800);
+      });
       img.addEventListener("animationend", () => img.remove());
       document.body.appendChild(img);
       setTimeout(() => img.remove(), 800);
-    }
-
-    function getNameEasterEgg(name) {
-      const n = name.trim().toLowerCase();
-      const eggs = {
-        raghav: "raghav?? wait 2198 days first lol",
-        kash: "ooh bossman entered the building",
-        chocolate: "eating yourself?! cannibalism!!",
-        choco: "eating yourself?! cannibalism!!",
-        dentist: "WAIT NO DON'T LOOK AT MY TEETH",
-        nobody: "ghost mode activated",
-        "no one": "ghost mode activated",
-        god: "even you can't resist chocolate",
-        mihi: "welcome to mihitown!!",
-      };
-      return eggs[n] || "";
-    }
-
-    function getPanicTitle(seconds) {
-      if (seconds === 5) return "FASTER!!";
-      if (seconds === 4) return "HURRY UP!!";
-      if (seconds === 3) return "EAT MOREEE!!";
-      if (seconds === 2) return "CHOMP FASTER!!";
-      if (seconds === 1) return "LAST SECOND!!";
-      return "eAt ThE cHoCoLaTe!!";
     }
 
     function popScoreCounter() {
@@ -352,7 +348,7 @@
       el.classList.add("pop");
     }
 
-    // ---- Gameplay & 30s timer ----
+
     function enterGameRound(keepScore) {
       ensureAudio();
       if (!keepScore) {
@@ -400,9 +396,7 @@
           : "eAt ThE cHoCoLaTe!!";
         updateTabTitle("game");
         updateWobble();
-        if (timeLeft <= 0) {
-          endRound();
-        }
+        if (timeLeft <= 0) endRound();
       }, 1000);
     }
 
@@ -415,7 +409,6 @@
       card.classList.remove("wobble");
       setGridPlayable(false);
 
-      // 1.2s anti-misclick freeze at 0s
       $("game-title").textContent = "STOOOP!!";
       $("game-hint").textContent = "PUT THE CHOCOLATE DOWN!!";
       document.title = "STOOOP!!";
@@ -443,7 +436,7 @@
     }
 
     function allVisibleCellsEaten() {
-      const cardRect = $("choco-card").getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
       for (const cell of grid.children) {
         if (cell.classList.contains("eaten")) continue;
         const r = cell.getBoundingClientRect();
@@ -462,9 +455,7 @@
       const cell = e.target.closest(".choco-cell");
       if (!cell || cell.classList.contains("eaten")) return;
 
-      if (!roundStarted) {
-        startCountdown();
-      }
+      if (!roundStarted) startCountdown();
 
       cell.classList.add("eaten");
       crunches++;
@@ -488,7 +479,7 @@
       }
     });
 
-    // ---- Popup handling ----
+
     function openNamePopup() {
       $("name-popup").hidden = false;
     }
@@ -505,12 +496,14 @@
     });
     $("popup-img").addEventListener("error", () => {
       $("popup-img").style.display = "none";
+      $("popup-fallback").hidden = false;
     });
     $("popup-img").addEventListener("load", () => {
       $("popup-img").style.display = "block";
+      $("popup-fallback").hidden = true;
     });
 
-    // ---- Start screen buttons ----
+
     function handleStartYes() {
       const entered = $("name-input").value.trim();
       if (!entered) {
@@ -591,19 +584,23 @@
       showBoard(`${playerName} wasn't hungry (0 chocolates consumed)`);
     });
 
-    // ---- Still hungry buttons ----
+
     $("btn-still-yes").addEventListener("click", () => {
-      enterGameRound(true); // keep same score!
+      enterGameRound(true);
     });
 
     $("btn-still-no").addEventListener("click", async () => {
       if (crunches > 0) {
         try {
-          await fetch("/api/score", {
+          const res = await fetch("/api/score", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: playerName, score: crunches }),
+            body: JSON.stringify({ name: playerName, score: crunches })
           });
+          if (!res.ok) {
+            const payload = await res.json().catch(() => ({}));
+            console.warn("score submit rejected:", payload.error || res.status);
+          }
         } catch (err) {
           console.log("score submit failed:", err);
         }
@@ -611,7 +608,6 @@
       showBoard(`${playerName} consumed ${crunches} chocolate${crunches === 1 ? "" : "s"}!`);
     });
 
-    // ---- Leaderboard ----
     $("btn-again").addEventListener("click", () => {
       resetGridCells();
       resetNoButton();
@@ -628,7 +624,11 @@
       $("board-empty").style.display = "block";
       $("board-empty").textContent = "no scores yet — you could be #1";
       try {
-        const rows = await fetch("/api/leaderboard").then(r => r.json());
+        const res = await fetch("/api/leaderboard");
+        const rows = await res.json();
+        if (!res.ok || !Array.isArray(rows)) {
+          throw new Error(rows?.error || `HTTP ${res.status}`);
+        }
         if (rows.length) {
           $("board-empty").style.display = "none";
           rows.forEach((r, i) => {
@@ -638,7 +638,8 @@
           });
         }
       } catch (err) {
-        $("board-empty").textContent = "leaderboard unavailable (is the server running?)";
+        console.warn("leaderboard fetch error:", err);
+        $("board-empty").textContent = "leaderboard unavailable right now";
       }
       showScreen("board");
     }
@@ -656,5 +657,4 @@
     showScreen("start");
   </script>
 </body>
-
 </html>
