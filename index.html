@@ -18,7 +18,10 @@
       <p class="tagline">bite the bar · top the board</p>
       <p class="big-q">what's your name, chocaholic?</p>
       <input class="choco-input" id="name-input" maxlength="24" placeholder="type it..." autofocus>
-      <button class="choco-btn" id="btn-start">let's eat</button>
+      <div class="btn-row wide">
+        <button class="choco-btn" id="btn-start">let's eat</button>
+        <button class="choco-btn ghost" id="btn-1v1">1v1 vs judges</button>
+      </div>
       <div class="bar-edge bottom"></div>
     </div>
   </section>
@@ -67,6 +70,35 @@
     <button class="choco-btn ghost" id="btn-again">eat again</button>
   </section>
 
+  <!-- 6. 1v1 race vs the judges -->
+  <section class="screen" id="screen-race">
+    <div class="challenge" id="challenge-race">level 1 — beat a judge's eating speed</div>
+    <div class="race">
+      <div class="race-col">
+        <div class="race-head">YOU <span class="race-score" id="you-score">0</span></div>
+        <div class="choc-bar race-bar" id="you-bar" role="button" tabindex="0" aria-label="your chocolate bar">
+          <canvas id="you-canvas" class="bite-layer"></canvas>
+          <div class="crumbs" id="you-crumbs"></div>
+        </div>
+        <div class="race-status" id="you-status">click to eat!</div>
+      </div>
+      <div class="race-vs">VS</div>
+      <div class="race-col">
+        <div class="race-head">JUDGE <span class="race-score dim" id="judge-score">0</span></div>
+        <div class="judge-face" id="judge-face"><img id="judge-img" src="judge.png" alt="judge"></div>
+        <div class="choc-bar race-bar" id="judge-bar" aria-label="judge's chocolate bar">
+          <canvas id="judge-canvas" class="bite-layer"></canvas>
+        </div>
+        <div class="race-status" id="judge-status">the judge is eating...</div>
+      </div>
+    </div>
+    <p class="big-q" id="race-result"></p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-rematch">rematch</button>
+      <button class="choco-btn ghost" id="btn-race-exit">back to menu</button>
+    </div>
+  </section>
+
   <script>
     const COLS = 12, ROWS = 6;
     const CELLS = COLS * ROWS; // 72 squares, matching the chocolate.png grid
@@ -81,7 +113,7 @@
     let audioCtx = null;
 
     const $ = id => document.getElementById(id);
-    const screens = ["name", "hungry", "click", "still", "board"];
+    const screens = ["name", "hungry", "click", "still", "board", "race"];
 
     // ---- random challenge each round ----
     const CHALLENGES = [
@@ -429,6 +461,136 @@
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
     }
+
+    // ---- 1v1 race mode: self-contained, two independent bars ----
+    const raceModels = {
+      you: { canvas: $("you-canvas"), ctx: $("you-canvas").getContext("2d"), cells: new Array(CELLS).fill(false), shapes: new Array(CELLS).fill(null), scoreEl: $("you-score"), statusEl: $("you-status"), crumbs: $("you-crumbs") },
+      judge: { canvas: $("judge-canvas"), ctx: $("judge-canvas").getContext("2d"), cells: new Array(CELLS).fill(false), shapes: new Array(CELLS).fill(null), scoreEl: $("judge-score"), statusEl: $("judge-status") },
+    };
+    let raceWinner = null;
+    let judgeTimer = null;
+
+    function raceRedraw(who) {
+      const m = raceModels[who];
+      const w = m.canvas.clientWidth, h = m.canvas.clientHeight;
+      if (!w || !h) return;
+      const dpr = window.devicePixelRatio || 1;
+      m.canvas.width = w * dpr;
+      m.canvas.height = h * dpr;
+      m.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      m.ctx.clearRect(0, 0, w, h);
+      m.ctx.save();
+      const rad = 12;
+      m.ctx.beginPath();
+      m.ctx.moveTo(rad, 0);
+      m.ctx.arcTo(w, 0, w, h, rad);
+      m.ctx.arcTo(w, h, 0, h, rad);
+      m.ctx.arcTo(0, h, 0, 0, rad);
+      m.ctx.arcTo(0, 0, w, 0, rad);
+      m.ctx.closePath();
+      m.ctx.clip();
+      const cw = w / COLS, ch = h / ROWS;
+      for (let i = 0; i < CELLS; i++) {
+        if (m.shapes[i]) {
+          const r = Math.floor(i / COLS), c = i % COLS;
+          const cx = c * cw + cw / 2, cy = r * ch + ch / 2;
+          const g = m.ctx.createRadialGradient(cx, cy, 0, cx, cy, cw * 1.15);
+          g.addColorStop(0, "#100803");
+          g.addColorStop(1, "#2a1810");
+          m.ctx.fillStyle = g;
+          for (const p of m.shapes[i]) {
+            m.ctx.beginPath();
+            m.ctx.arc(cx + p.dx * cw, cy + p.dy * ch, p.r * cw, 0, Math.PI * 2);
+            m.ctx.fill();
+          }
+        }
+      }
+      m.ctx.restore();
+    }
+
+    function raceBiteable(m, i) {
+      if (m.cells[i]) return false;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      if (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) return true;
+      const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+      return D.some(([dr, dc]) => {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+        return m.cells[nr * COLS + nc];
+      });
+    }
+
+    function raceBite(who, idx) {
+      const m = raceModels[who];
+      if (m.cells[idx]) return;
+      m.shapes[idx] = makeBite();
+      m.cells[idx] = true;
+      m.scoreEl.textContent = Number(m.scoreEl.textContent) + 1;
+      raceRedraw(who);
+      if (who === "you") spawnCrumbs(idx);
+      crunch();
+      if (m.cells.every(Boolean)) {
+        raceWinner = who;
+        $("race-result").textContent = who.toUpperCase() + " wins!";
+        stopJudge();
+        setTimeout(() => show("board"), 1200);
+      }
+    }
+
+    function judgeTick() {
+      const m = raceModels.judge;
+      const legal = [];
+      for (let i = 0; i < CELLS; i++) if (raceBiteable(m, i)) legal.push(i);
+      if (!legal.length) return;
+      raceBite("judge", legal[Math.floor(Math.random() * legal.length)]);
+    }
+
+    function stopJudge() { if (judgeTimer) clearInterval(judgeTimer); }
+    function startJudge() { stopJudge(); judgeTimer = setInterval(judgeTick, 120); }
+
+    function initRace() {
+      raceWinner = null;
+      for (const who of ["you", "judge"]) {
+        const m = raceModels[who];
+        m.cells.fill(false);
+        m.shapes.fill(null);
+        m.scoreEl.textContent = "0";
+        raceRedraw(who);
+        if (m.crumbs) m.crumbs.innerHTML = "";
+      }
+      $("race-result").textContent = "";
+      stopJudge();
+      startJudge();
+      show("race");
+    }
+
+    // you click handler
+    $("you-bar").addEventListener("click", e => {
+      if (raceWinner) return;
+      const m = raceModels.you;
+      const rect = m.canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const col = Math.min(COLS - 1, Math.max(0, Math.floor(x / (rect.width / COLS))));
+      const row = Math.min(ROWS - 1, Math.max(0, Math.floor(y / (rect.height / ROWS))));
+      const idx = row * COLS + col;
+      if (raceBiteable(m, idx)) raceBite("you", idx);
+      else showHint("can't reach the middle \u2014 start from a corner!");
+    });
+    $("you-bar").addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        const m = raceModels.you;
+        const legal = [];
+        for (let i = 0; i < CELLS; i++) if (raceBiteable(m, i)) legal.push(i);
+        if (!legal.length) return;
+        raceBite("you", legal[Math.floor(Math.random() * legal.length)]);
+      }
+    });
+    $("btn-rematch").addEventListener("click", initRace);
+    $("btn-race-exit").addEventListener("click", () => { stopJudge(); show("board"); });
+    $("btn-1v1").addEventListener("click", initRace);
+    window.addEventListener("resize", () => { raceRedraw("you"); raceRedraw("judge"); });
 
     show("name");
   </script>
