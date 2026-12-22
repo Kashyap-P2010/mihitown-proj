@@ -335,3 +335,28 @@ button.choco-btn:active {
   font-weight: bold;
   color: black;
 }
+
+/* Chocolate rain on new personal best */
+@keyframes choco-rain-fall {
+  0% {
+    transform: translateY(-48px) rotate(0deg);
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(108vh) rotate(var(--rain-spin, 360deg));
+    opacity: 0;
+  }
+}
+
+.choco-rain-piece {
+  position: fixed;
+  top: 0;
+  pointer-events: none;
+  z-index: 25;
+  animation-name: choco-rain-fall;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}

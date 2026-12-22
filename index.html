@@ -48,6 +48,7 @@
     <section class="screen" id="screen-still">
       <h1 class="silly-title" id="still-title">aRe yOu sTiLL hUnGRYRYRY?!!?!</h1>
       <p class="sub-msg" id="still-score-msg">chocolates consumed: 0</p>
+      <p class="sub-msg" id="still-speed-msg"></p>
       <p class="pb-msg" id="still-pb-msg"></p>
       <div class="btn-row">
         <button class="choco-btn" id="btn-still-yes" type="button">Yes</button>
@@ -93,6 +94,7 @@
 
     let playerName = "";
     let crunches = 0;
+    let roundsPlayed = 0;
     let timeLeft = ROUND_SECONDS;
     let timerId = null;
     let freezeTimeoutId = null;
@@ -213,6 +215,79 @@
       src.start(audioCtx.currentTime + DELAY);
     }
 
+    function playBonk() {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(300, now);
+      osc.frequency.exponentialRampToValueAtTime(110, now + 0.12);
+      gain.gain.setValueAtTime(0.25, now);
+      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.13);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.14);
+    }
+
+    function playSadTrombone() {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      const notes = [
+        { freq: 233.08, start: 0, dur: 0.25 },
+        { freq: 220.00, start: 0.27, dur: 0.25 },
+        { freq: 207.65, start: 0.54, dur: 0.25 },
+        { freq: 196.00, start: 0.81, dur: 0.55, droop: true },
+      ];
+      for (const n of notes) {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        if (n.droop) {
+          osc.frequency.exponentialRampToValueAtTime(n.freq * 0.84, now + n.start + n.dur);
+        }
+        gain.gain.setValueAtTime(0.12, now + n.start);
+        gain.gain.exponentialRampToValueAtTime(0.008, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      }
+    }
+
+    function getSpeedRoast(totalCrunches, totalRounds) {
+      const secs = Math.max(1, totalRounds) * ROUND_SECONDS;
+      const rate = totalCrunches / secs;
+      const rStr = rate.toFixed(1);
+      if (totalCrunches === 0) return `${rStr} choco/sec — literally air`;
+      if (rate < 1) return `${rStr} choco/sec — grandma speed`;
+      if (rate < 3) return `${rStr} choco/sec — polite nibbling`;
+      if (rate < 6) return `${rStr} choco/sec — feral choco goblin`;
+      return `${rStr} choco/sec — seek medical help`;
+    }
+
+    function spawnChocolateRain() {
+      const count = 28;
+      for (let i = 0; i < count; i++) {
+        const piece = document.createElement("img");
+        piece.src = "assets/choco-cell.png";
+        piece.alt = "";
+        piece.className = "choco-rain-piece";
+        const size = 22 + Math.floor(Math.random() * 18);
+        piece.style.width = `${size}px`;
+        piece.style.height = `${size}px`;
+        piece.style.left = `${Math.random() * 96}vw`;
+        piece.style.animationDuration = `${1.2 + Math.random() * 1.1}s`;
+        piece.style.animationDelay = `${Math.random() * 0.45}s`;
+        piece.style.setProperty("--rain-spin", `${(Math.random() > 0.5 ? 1 : -1) * (180 + Math.floor(Math.random() * 240))}deg`);
+        piece.addEventListener("animationend", () => piece.remove());
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 3000);
+      }
+    }
+
     function getJudgement(count) {
       if (count >= 120) return "SEEK HELP (keep going)";
       if (count >= 80) return "literal vacuum cleaner";
@@ -282,7 +357,10 @@
       ensureAudio();
       if (!keepScore) {
         crunches = 0;
+        roundsPlayed = 1;
         sessionBestSnapshot = getStoredBest();
+      } else {
+        roundsPlayed++;
       }
       clearInterval(timerId);
       timerId = null;
@@ -341,11 +419,13 @@
       $("game-title").textContent = "STOOOP!!";
       $("game-hint").textContent = "PUT THE CHOCOLATE DOWN!!";
       document.title = "STOOOP!!";
+      playSadTrombone();
 
       clearTimeout(freezeTimeoutId);
       freezeTimeoutId = setTimeout(() => {
         $("still-title").textContent = `aRe yOu sTiLL hUnGRYRYRY, ${playerName}?!!?!`;
         $("still-score-msg").textContent = `chocolates consumed: ${crunches}`;
+        $("still-speed-msg").textContent = getSpeedRoast(crunches, roundsPlayed);
 
         let pbText = "";
         if (crunches > sessionBestSnapshot && crunches > 0) {
@@ -353,6 +433,7 @@
           pbText = sessionBestSnapshot === 0
             ? "FIRST PERSONAL RECORD SET!!"
             : `NEW PERSONAL RECORD!! (old best: ${sessionBestSnapshot})`;
+          spawnChocolateRain();
         } else if (sessionBestSnapshot > 0) {
           pbText = `u fell off lol (best: ${sessionBestSnapshot})`;
         }
@@ -451,6 +532,8 @@
         row.insertBefore(btnYes, btnNo);
       }
       btnNo.style.transform = "";
+      btnYes.style.fontSize = "";
+      btnYes.style.padding = "";
       $("start-msg").textContent = "enter your name before touching my chocolate";
       btnNo.textContent = "No";
     }
@@ -463,6 +546,7 @@
     $("btn-no").addEventListener("mouseenter", () => {
       if (noConfirmCount >= 3 || noHoverSwaps >= 2) return;
       noHoverSwaps++;
+      playBonk();
       const row = $("btn-no").parentElement;
       const first = row.firstElementChild;
       const second = first.nextElementSibling;
@@ -472,22 +556,32 @@
     $("btn-no").addEventListener("click", () => {
       noConfirmCount++;
       const btnNo = $("btn-no");
+      const btnYes = $("btn-yes");
       if (noConfirmCount === 1) {
+        playBonk();
         $("start-msg").textContent = "liar. not even a tiny crumb??";
         btnNo.textContent = "still no";
         btnNo.style.transform = "scale(0.92)";
+        btnYes.style.fontSize = "1.2rem";
+        btnYes.style.padding = "10px 22px";
         return;
       }
       if (noConfirmCount === 2) {
+        playBonk();
         $("start-msg").textContent = "wrong button try again!!";
         btnNo.textContent = "i said NO";
         btnNo.style.transform = "scale(0.84)";
+        btnYes.style.fontSize = "1.45rem";
+        btnYes.style.padding = "12px 28px";
         return;
       }
       if (noConfirmCount === 3) {
+        playBonk();
         $("start-msg").textContent = "lying detected. ok fine go see the leaderboard";
         btnNo.textContent = "fine, leaderboard";
         btnNo.style.transform = "scale(0.78)";
+        btnYes.style.fontSize = "1.75rem";
+        btnYes.style.padding = "14px 34px";
         return;
       }
       const entered = $("name-input").value.trim();
