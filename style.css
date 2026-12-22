@@ -1,4 +1,4 @@
-/* style.css — the chocolate game styles (index.html). The main site IS the chocolate clicker. */
+/* style.css — full-screen chocolate grid + centered card + custom chocolate cursors */
 :root {
   --choc-dark: #2a1810;
   --choc-mid: #4a2c1a;
@@ -9,132 +9,297 @@
   --accent: #d9a45b;
 }
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
 body.choco-page {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(circle at 20% 10%, #3d2417 0%, transparent 40%),
-    radial-gradient(circle at 80% 90%, #3d2417 0%, transparent 40%),
-    var(--choc-dark);
+  width: 100%;
+  background-color: var(--choc-dark);
   color: var(--cream);
   font-family: "Segoe UI", system-ui, sans-serif;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 2rem 1rem;
-  gap: 1.5rem;
+  cursor: url("assets/cursor-default.png") 5 2, auto;
+  overflow-x: hidden;
 }
 
-.choco-page h1 {
-  font-size: 1.8rem;
-  letter-spacing: .05em;
-  margin: 0;
+body.choco-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  position: relative;
+}
+
+/* Custom chocolate pointer cursor on interactive elements */
+button,
+[role="button"],
+.choco-bg-grid.playable .choco-cell:not(.eaten) {
+  cursor: url("assets/cursor-pointer.png") 10 2, pointer;
+}
+
+/* Full-screen grid of chocolate cells using tile from chocolate.png */
+.choco-bg-grid {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  z-index: 0;
+  background-image: url("chocolate.png");
+  background-size: auto;
+  user-select: none;
+  pointer-events: none;
+}
+
+.choco-bg-grid.playable {
+  pointer-events: auto;
+}
+
+.choco-cell {
+  width: 100%;
+  height: 100%;
+  background-image: url("assets/choco-cell.png");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  transition: transform .08s ease, filter .12s ease;
+}
+
+.choco-bg-grid.playable .choco-cell:not(.eaten):hover {
+  filter: brightness(1.12);
+}
+
+.choco-bg-grid.playable .choco-cell:not(.eaten):active {
+  transform: scale(0.93);
+}
+
+/* Consumed cell switches to assets/bitemark.jpeg (with dark fallback underneath until added) */
+.choco-cell.eaten {
+  background-color: #21110a;
+  background-image:
+    url("assets/bitemark.jpeg"),
+    radial-gradient(circle at 50% 50%, #3a1f14 0%, #1c0d07 75%);
+  background-size: cover, cover;
+  background-position: center, center;
+  pointer-events: none;
+}
+
+/* Centered card div wrapping the screens */
+.choco-card {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 460px;
+  padding: 2rem 1.75rem;
+  border-radius: 20px;
+  background: rgba(42, 24, 16, 0.92);
+  border: 3px solid var(--choc-highlight);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
 }
 
 .screen {
   display: none;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: 1.1rem;
   width: 100%;
-  max-width: 480px;
   text-align: center;
 }
-.screen.active { display: flex; }
+.screen.active {
+  display: flex;
+}
 
-.big-q { font-size: 1.4rem; }
+.silly-title {
+  font-size: 1.75rem;
+  letter-spacing: 0.03em;
+  margin: 0;
+  color: var(--accent);
+  word-break: break-word;
+}
+
+.sub-msg {
+  margin: 0;
+  font-size: 1.05rem;
+  color: var(--cream);
+  opacity: 0.9;
+}
 
 input.choco-input {
-  padding: .6rem 1rem;
+  padding: 0.7rem 1rem;
   font-size: 1rem;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 2px solid var(--choc-highlight);
   background: var(--choc-mid);
   color: var(--cream);
   outline: none;
-  width: 70%;
+  width: 85%;
+  text-align: center;
+  cursor: url("assets/cursor-default.png") 5 2, text;
 }
-input.choco-input:focus { border-color: var(--accent); }
+input.choco-input::placeholder {
+  color: rgba(243, 229, 208, 0.55);
+}
+input.choco-input:focus {
+  border-color: var(--accent);
+}
 
+.btn-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+/* Same style for both Yes and No buttons */
 button.choco-btn {
-  padding: .6rem 1.4rem;
-  font-size: 1rem;
-  border: none;
+  padding: 0.7rem 1.8rem;
+  min-width: 110px;
+  font-size: 1.05rem;
+  border: 2px solid var(--choc-highlight);
   border-radius: 999px;
   background: var(--accent);
   color: var(--choc-dark);
-  font-weight: 700;
-  cursor: pointer;
-  transition: transform .08s ease, filter .2s ease;
-}
-button.choco-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
-button.choco-btn:active { transform: scale(.97); }
-button.choco-btn:disabled { opacity: .4; cursor: not-allowed; }
-button.choco-btn.ghost {
-  background: transparent;
-  color: var(--cream);
-  border: 2px solid var(--choc-highlight);
-}
-
-/* the chocolate bar */
-.choc-bar-wrap { position: relative; }
-.choc-bar {
-  width: 240px;
-  height: 180px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  background: var(--choc-bar);
-  border-radius: 12px;
-  padding: 14px;
-  cursor: pointer;
-  user-select: none;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .45);
-  transition: transform .05s ease;
-}
-.choc-bar:active { transform: scale(.96); }
-.choc-bar .cell {
-  background: linear-gradient(135deg, var(--choc-square) 0%, var(--choc-highlight) 60%, var(--choc-square) 100%);
-  border-radius: 5px;
-  transition: transform .2s ease, opacity .2s ease;
-}
-.choc-bar .cell.eaten {
-  background: rgba(0, 0, 0, .25);
-  transform: scale(.3);
-  opacity: .3;
-}
-.bar-note {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.3rem;
   font-weight: 800;
-  color: var(--accent);
-  pointer-events: none;
-  opacity: 0;
+  transition: transform 0.08s ease, filter 0.2s ease;
 }
-.bar-note.show { opacity: 1; }
+button.choco-btn:hover {
+  filter: brightness(1.1);
+  transform: translateY(-2px);
+}
+button.choco-btn:active {
+  transform: scale(0.96);
+}
 
-/* crunchy counter */
-.crunch-count {
-  font-size: 2.4rem;
+/* Gameplay stats inside card */
+.game-stats {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+  width: 100%;
+}
+
+.stat-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 110px;
+}
+
+.stat-value {
+  font-size: 2.5rem;
   font-weight: 800;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
-.crunch-label { font-size: .85rem; opacity: .7; }
 
-/* leaderboard */
-.choco-board { width: 100%; max-width: 360px; border-collapse: collapse; }
+.stat-label {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.game-hint {
+  margin: 0;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
+.bar-note {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--accent);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  height: 1.2rem;
+}
+.bar-note.show {
+  opacity: 1;
+}
+
+/* Proper leaderboard table */
+.choco-board {
+  width: 100%;
+  border-collapse: collapse;
+  background: rgba(74, 44, 26, 0.55);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.choco-board th,
 .choco-board td {
-  padding: .35rem .6rem;
-  border-bottom: 1px solid rgba(243, 229, 208, .15);
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid rgba(243, 229, 208, 0.15);
   text-align: left;
 }
-.choco-board td:last-child { text-align: right; color: var(--accent); font-weight: 700; }
-.choco-board tr:first-child td { font-size: 1.05rem; }
-.board-empty { opacity: .6; }
 
-.btn-row { display: flex; gap: .8rem; }
+.choco-board th {
+  background: rgba(90, 51, 35, 0.85);
+  color: var(--accent);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.choco-board th:last-child,
+.choco-board td:last-child {
+  text-align: right;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.choco-board tbody tr:first-child td {
+  font-weight: 800;
+}
+
+.board-empty {
+  opacity: 0.75;
+  margin: 0;
+}
+
+/* Silly popup modal */
+.popup-backdrop[hidden] {
+  display: none;
+}
+
+.popup-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.popup-box {
+  background: var(--choc-dark);
+  border: 3px solid var(--accent);
+  border-radius: 18px;
+  padding: 1.5rem;
+  max-width: 340px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+}
+
+.popup-img {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
+.popup-caption {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--cream);
+}
