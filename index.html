@@ -120,14 +120,22 @@
       const row = Math.min(ROWS - 1, Math.max(0, Math.floor(y / (rect.height / ROWS))));
       return row * COLS + col;
     }
+    // give one square a random, irregular bite (blob shape, size, tilt, offset)
+    function markEaten(idx) {
+      const cell = cells[idx];
+      if (cell.classList.contains("eaten")) return;
+      cell.classList.add("eaten");
+      const blob = () => 35 + Math.floor(Math.random() * 55); // 35–90% radii
+      cell.style.borderRadius = `${blob()}% ${blob()}% ${blob()}% ${blob()}% / ${blob()}% ${blob()}% ${blob()}% ${blob()}%`;
+      cell.style.transform =
+        `translate(${(Math.random() * 14 - 7) | 0}px, ${(Math.random() * 14 - 7) | 0}px) ` +
+        `rotate(${(Math.random() * 40 - 20) | 0}deg) scale(${(0.8 + Math.random() * 0.35).toFixed(2)})`;
+      if (cells.every(c => c.classList.contains("eaten"))) refillBar();
+    }
     function crunchAt(e) {
       crunches++;
       $("crunch-count").textContent = crunches;
-      const idx = cellFromEvent(e);
-      if (!cells[idx].classList.contains("eaten")) {
-        cells[idx].classList.add("eaten");
-        if (cells.every(c => c.classList.contains("eaten"))) refillBar();
-      }
+      markEaten(cellFromEvent(e));
       crunch();
     }
     bar.addEventListener("click", crunchAt);
@@ -137,7 +145,7 @@
         // keyboard: eat a random uneaten square instead of the next one
         const uneaten = cells.map((c, i) => c.classList.contains("eaten") ? -1 : i).filter(i => i >= 0);
         const idx = uneaten.length ? uneaten[Math.floor(Math.random() * uneaten.length)] : 0;
-        cells[idx].classList.add("eaten");
+        markEaten(idx);
         crunches++;
         $("crunch-count").textContent = crunches;
         if (cells.every(c => c.classList.contains("eaten"))) refillBar();
