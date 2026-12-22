@@ -4,67 +4,218 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>chocolate.clicker</title>
-  <link rel="stylesheet" href="style.css">
-  <style>
-    body { display: flex; flex-direction: column; align-items: center; gap: 1.5rem; padding: 2rem; }
-    .choc {
-      width: 220px; height: 150px;
-      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-      background: #5a3323; border-radius: 10px; padding: 14px;
-      cursor: pointer; user-select: none; box-shadow: 0 10px 24px rgba(0,0,0,.4);
-      transition: transform .05s ease;
-    }
-    .choc:active { transform: scale(.97); }
-    .choc div { background: #6b3f26; border-radius: 4px; }
-    #count { font-size: 2rem; font-weight: 700; }
-    #board { width: 100%; max-width: 340px; border-collapse: collapse; }
-    #board td { padding: .3rem .5rem; border-bottom: 1px solid #333; }
-    input { padding: .4rem; }
-  </style>
+  <link rel="stylesheet" href="chocolate.css">
 </head>
-<body>
+<body class="choco-page">
+
   <h1>chocolate.clicker</h1>
-  <div id="count">0</div>
-  <div class="choc" id="choc" role="button" tabindex="0" aria-label="chocolate bar">
-    <div></div><div></div><div></div>
-    <div></div><div></div><div></div>
-  </div>
 
-  <h2>leaderboard</h2>
-  <table id="board"><tbody></tbody></table>
+  <!-- 1. ask for name -->
+  <section class="screen" id="screen-name">
+    <p class="big-q">what's your name, chocaholic?</p>
+    <input class="choco-input" id="name-input" maxlength="24" placeholder="type it..." autofocus>
+    <button class="choco-btn" id="btn-start">let's eat</button>
+  </section>
 
-  <form id="submit">
-    <input id="name" placeholder="your name" maxlength="24">
-    <button>submit score</button>
-  </form>
+  <!-- 2. are you hungry -->
+  <section class="screen" id="screen-hungry">
+    <p class="big-q" id="hungry-text">are you hungry?</p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-hungry-yes">yes, starving</button>
+      <button class="choco-btn ghost" id="btn-hungry-no">nope</button>
+    </div>
+  </section>
+
+  <!-- 3. clicking -->
+  <section class="screen" id="screen-click">
+    <div class="choc-bar-wrap">
+      <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar"></div>
+      <div class="bar-note" id="bar-note">new bar!</div>
+    </div>
+    <div>
+      <div class="crunch-count" id="crunch-count">0</div>
+      <div class="crunch-label">crunches so far</div>
+    </div>
+    <button class="choco-btn" id="btn-finish">i'm satisfied — finish</button>
+  </section>
+
+  <!-- 4. still hungry -->
+  <section class="screen" id="screen-still">
+    <p class="big-q" id="still-text">are you still hungry?</p>
+    <div class="btn-row">
+      <button class="choco-btn" id="btn-still-yes">yes — more choco</button>
+      <button class="choco-btn ghost" id="btn-still-no">no, i'm full</button>
+    </div>
+  </section>
+
+  <!-- 5. leaderboard -->
+  <section class="screen" id="screen-board">
+    <p class="big-q" id="board-title"></p>
+    <table class="choco-board"><tbody id="board-body"></tbody></table>
+    <p class="board-empty" id="board-empty" style="display:none">no scores yet — you could be #1</p>
+    <button class="choco-btn ghost" id="btn-again">eat again</button>
+  </section>
 
   <script>
-    let count = 0;
-    const el = document.getElementById("count");
-    const choc = document.getElementById("choc");
-    function bump() { count++; el.textContent = count; }
-    choc.addEventListener("click", bump);
-    choc.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); bump(); } });
+    const CELLS = 12; // 3x4 bar
+    let name = "";
+    let crunches = 0;
+    let nextCell = 0;
+    let audioCtx = null;
 
-    async function refreshBoard() {
+    const $ = id => document.getElementById(id);
+    const screens = ["name", "hungry", "click", "still", "board"];
+
+    function show(screen) {
+      for (const s of screens) $("screen-" + s).classList.toggle("active", s === screen);
+    }
+
+    // ---- build the bar ----
+    const bar = $("choc-bar");
+    for (let i = 0; i < CELLS; i++) {
+      const c = document.createElement("div");
+      c.className = "cell";
+      bar.appendChild(c);
+    }
+    const cells = [...bar.children];
+
+    function refillBar() {
+      nextCell = 0;
+      cells.forEach(c => c.classList.remove("eaten"));
+      $("bar-note").classList.add("show");
+      setTimeout(() => $("bar-note").classList.remove("show"), 700);
+    }
+
+    // ---- quirky synthesized "crunch" + occasional "lol" ----
+    function ensureAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function crunch() {
+      ensureAudio();
+      const dur = 0.12;
+      const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * dur), audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        const env = Math.pow(1 - i / data.length, 2.5); // sharp attack, fast decay
+        data[i] = (Math.random() * 2 - 1) * env;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 700 + Math.random() * 1400; // varies crunch-to-crunch
+      filter.Q.value = 0.8;
+      const gain = audioCtx.createGain();
+      gain.gain.value = 0.5;
+      src.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+      src.start();
+    }
+    function lol() {
+      try {
+        const u = new SpeechSynthesisUtterance("lol");
+        u.pitch = 1.8; u.rate = 1.5; u.volume = 0.35;
+        speechSynthesis.speak(u);
+      } catch (e) { /* no TTS, fine */ }
+    }
+
+    // ---- click handling ----
+    function crunchOnce() {
+      crunches++;
+      $("crunch-count").textContent = crunches;
+      const cell = cells[nextCell % CELLS];
+      cell.classList.add("eaten");
+      nextCell++;
+      crunch();
+      if (crunches % 5 === 0) lol(); // quirky accent
+      if (nextCell >= CELLS) setTimeout(refillBar, 400);
+    }
+    bar.addEventListener("click", crunchOnce);
+    bar.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); crunchOnce(); }
+    });
+
+    // ---- flow wiring ----
+    function start() {
+      name = $("name-input").value.trim() || "mystery";
+      crunches = 0;
+      $("crunch-count").textContent = "0";
+      show("hungry");
+    }
+    $("btn-start").addEventListener("click", start);
+    $("name-input").addEventListener("keydown", e => { if (e.key === "Enter") start(); });
+
+    $("btn-hungry-yes").addEventListener("click", () => {
+      refillBar();
+      show("click");
+    });
+    $("btn-hungry-no").addEventListener("click", function firstNo() {
+      if (this.dataset.confirm === "1") {
+        this.dataset.confirm = "";
+        $("hungry-text").textContent = "are you hungry?";
+        this.textContent = "nope";
+        showBoard("zero crunches — you're a legend");
+        return;
+      }
+      this.dataset.confirm = "1";
+      $("hungry-text").textContent = `${name}, really not hungry?`;
+      this.textContent = "ok, show me the leaderboard";
+    });
+
+    $("btn-finish").addEventListener("click", () => {
+      $("still-text").textContent = crunches === 0
+        ? "you finished without a single crunch. are you sure?"
+        : `${name}, are you still hungry?`;
+      show("still");
+    });
+    $("btn-still-yes").addEventListener("click", () => {
+      refillBar();
+      show("click");
+    });
+    $("btn-still-no").addEventListener("click", async () => {
+      if (crunches > 0) {
+        try {
+          await fetch("/api/score", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, score: crunches }),
+          });
+        } catch (e) { console.log("score submit failed:", e); }
+      }
+      showBoard(`${name} finished with ${crunches} crunches`);
+    });
+    $("btn-again").addEventListener("click", () => {
+      crunches = 0;
+      $("crunch-count").textContent = "0";
+      show("hungry");
+    });
+
+    async function showBoard(title) {
+      $("board-title").textContent = title;
+      const body = $("board-body");
+      body.innerHTML = "";
+      $("board-empty").style.display = "block";
+      $("board-empty").textContent = "no scores yet — you could be #1";
       try {
         const rows = await fetch("/api/leaderboard").then(r => r.json());
-        document.querySelector("#board tbody").innerHTML = rows
-          .map((r, i) => `<tr><td>${i + 1}.</td><td>${r.name}</td><td>${r.score}</td></tr>`)
-          .join("");
-      } catch { /* server offline */ }
+        if (rows.length) {
+          $("board-empty").style.display = "none";
+          rows.forEach((r, i) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `<td>${i + 1}.</td><td>${escapeHtml(r.name)}</td><td>${r.score}</td>`;
+            body.appendChild(tr);
+          });
+        }
+      } catch (e) {
+        $("board-empty").textContent = "leaderboard unavailable (is the server running?)";
+      }
+      show("board");
     }
-    refreshBoard();
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
 
-    document.getElementById("submit").addEventListener("submit", async e => {
-      e.preventDefault();
-      await fetch("/api/score", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: document.getElementById("name").value, score: count }),
-      });
-      refreshBoard();
-    });
+    show("name");
   </script>
 </body>
 </html>

@@ -1,0 +1,140 @@
+/* chocolate.css — styles for chocolate.html only (style.css belongs to the main site) */
+:root {
+  --choc-dark: #2a1810;
+  --choc-mid: #4a2c1a;
+  --choc-bar: #5a3323;
+  --choc-square: #6b3f26;
+  --choc-highlight: #8a5a38;
+  --cream: #f3e5d0;
+  --accent: #d9a45b;
+}
+
+body.choco-page {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 20% 10%, #3d2417 0%, transparent 40%),
+    radial-gradient(circle at 80% 90%, #3d2417 0%, transparent 40%),
+    var(--choc-dark);
+  color: var(--cream);
+  font-family: "Segoe UI", system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2rem 1rem;
+  gap: 1.5rem;
+}
+
+.choco-page h1 {
+  font-size: 1.8rem;
+  letter-spacing: .05em;
+  margin: 0;
+}
+
+.screen {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  max-width: 480px;
+  text-align: center;
+}
+.screen.active { display: flex; }
+
+.big-q { font-size: 1.4rem; }
+
+input.choco-input {
+  padding: .6rem 1rem;
+  font-size: 1rem;
+  border-radius: 8px;
+  border: 2px solid var(--choc-highlight);
+  background: var(--choc-mid);
+  color: var(--cream);
+  outline: none;
+  width: 70%;
+}
+input.choco-input:focus { border-color: var(--accent); }
+
+button.choco-btn {
+  padding: .6rem 1.4rem;
+  font-size: 1rem;
+  border: none;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--choc-dark);
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform .08s ease, filter .2s ease;
+}
+button.choco-btn:hover { filter: brightness(1.1); transform: translateY(-1px); }
+button.choco-btn:active { transform: scale(.97); }
+button.choco-btn:disabled { opacity: .4; cursor: not-allowed; }
+button.choco-btn.ghost {
+  background: transparent;
+  color: var(--cream);
+  border: 2px solid var(--choc-highlight);
+}
+
+/* the chocolate bar */
+.choc-bar-wrap { position: relative; }
+.choc-bar {
+  width: 240px;
+  height: 180px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  background: var(--choc-bar);
+  border-radius: 12px;
+  padding: 14px;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .45);
+  transition: transform .05s ease;
+}
+.choc-bar:active { transform: scale(.96); }
+.choc-bar .cell {
+  background: linear-gradient(135deg, var(--choc-square) 0%, var(--choc-highlight) 60%, var(--choc-square) 100%);
+  border-radius: 5px;
+  transition: transform .2s ease, opacity .2s ease;
+}
+.choc-bar .cell.eaten {
+  background: rgba(0, 0, 0, .25);
+  transform: scale(.3);
+  opacity: .3;
+}
+.bar-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+}
+.bar-note.show { opacity: 1; }
+
+/* crunchy counter */
+.crunch-count {
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.crunch-label { font-size: .85rem; opacity: .7; }
+
+/* leaderboard */
+.choco-board { width: 100%; max-width: 360px; border-collapse: collapse; }
+.choco-board td {
+  padding: .35rem .6rem;
+  border-bottom: 1px solid rgba(243, 229, 208, .15);
+  text-align: left;
+}
+.choco-board td:last-child { text-align: right; color: var(--accent); font-weight: 700; }
+.choco-board tr:first-child td { font-size: 1.05rem; }
+.board-empty { opacity: .6; }
+
+.btn-row { display: flex; gap: .8rem; }
