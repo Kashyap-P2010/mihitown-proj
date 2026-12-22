@@ -30,8 +30,9 @@
   <section class="screen" id="screen-click">
     <div class="choc-bar-wrap">
       <div class="choc-bar" id="choc-bar" role="button" tabindex="0" aria-label="chocolate bar">
-        <div class="cell-layer" id="cell-layer"></div>
+        <canvas id="bite-layer" class="bite-layer"></canvas>
       </div>
+      <div class="hint" id="hint"></div>
     </div>
     <div>
       <div class="crunch-count" id="crunch-count">0</div>
@@ -71,19 +72,112 @@
       for (const s of screens) $("screen-" + s).classList.toggle("active", s === screen);
     }
 
-    // ---- build the chew overlay (one cell per image square) ----
+    // ---- chewing overlay: canvas draws realistic bites over the image ----
     const bar = $("choc-bar");
-    const layer = $("cell-layer");
-    for (let i = 0; i < CELLS; i++) {
-      const c = document.createElement("div");
-      c.className = "cell";
-      layer.appendChild(c);
+    const canvas = $("bite-layer");
+    const ctx = canvas.getContext("2d");
+    const cells = new Array(CELLS).fill(false);
+    const biteShapes = new Array(CELLS).fill(null);
+
+    let hintTimer = null;
+    function showHint(msg) {
+      const h = $("hint");
+      h.textContent = msg;
+      h.classList.add("show");
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => h.classList.remove("show"), 1600);
     }
-    const cells = [...layer.children];
+
+    function sizeCanvas() {
+      const r = bar.getBoundingClientRect();
+      if (r.width === 0) return; // click screen not visible yet
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = r.width * dpr;
+      canvas.height = r.height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redraw();
+    }
+
+    // one bite = a few overlapping round scoops around the clicked square (jagged, like real teeth)
+    function makeBite() {
+      const n = 5 + (Math.random() * 3 | 0);
+      const pts = [];
+      for (let k = 0; k < n; k++) {
+        pts.push({
+          dx: Math.random() * 0.9 - 0.45,
+          dy: Math.random() * 0.72 - 0.36,
+          r: 0.35 + Math.random() * 0.5,
+        });
+      }
+      return pts;
+    }
+
+    function drawBite(i, cw, ch) {
+      const shape = biteShapes[i];
+      if (!shape) return;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      const cx = c * cw + cw / 2, cy = r * ch + ch / 2;
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, cw * 1.15);
+      g.addColorStop(0, "#100803");
+      g.addColorStop(1, "#2a1810");
+      ctx.fillStyle = g;
+      for (const p of shape) {
+        ctx.beginPath();
+        ctx.arc(cx + p.dx * cw, cy + p.dy * ch, p.r * cw, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function redraw() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      // clip to the bar's rounded corners
+      const rad = 12;
+      ctx.beginPath();
+      ctx.moveTo(rad, 0);
+      ctx.arcTo(w, 0, w, h, rad);
+      ctx.arcTo(w, h, 0, h, rad);
+      ctx.arcTo(0, h, 0, 0, rad);
+      ctx.arcTo(0, 0, w, 0, rad);
+      ctx.closePath();
+      ctx.clip();
+      const cw = w / COLS, ch = h / ROWS;
+      for (let i = 0; i < CELLS; i++) if (cells[i]) drawBite(i, cw, ch);
+      ctx.restore();
+    }
+
+    // realistic rule: only chew from edges/corners, or next to already-chewed spots
+    function biteable(i) {
+      if (cells[i]) return false;
+      const r = Math.floor(i / COLS), c = i % COLS;
+      if (r === 0 || c === 0 || r === ROWS - 1 || c === COLS - 1) return true;
+      const D = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
+      return D.some(([dr, dc]) => {
+        const nr = r + dr, nc = c + dc;
+        if (nr < 0 || nr >= ROWS || nc < 0 || nc >= COLS) return false;
+        return cells[nr * COLS + nc];
+      });
+    }
+
+    function bite(idx) {
+      biteShapes[idx] = makeBite();
+      cells[idx] = true;
+      redraw();
+      crunches++;
+      $("crunch-count").textContent = crunches;
+      if (cells.every(Boolean)) setTimeout(refillBar, 600);
+      crunch();
+    }
 
     function refillBar() {
-      cells.forEach(c => c.classList.remove("eaten"));
+      for (let i = 0; i < CELLS; i++) { cells[i] = false; biteShapes[i] = null; }
+      redraw();
+      showHint("fresh bar \u2014 start from the corners");
     }
+
+    window.addEventListener("resize", sizeCanvas);
 
     // ---- crunch sound: your crunch.mp3 clip, played 800ms after the click ----
     const DELAY = 0.8; // seconds between click and sound
@@ -111,45 +205,33 @@
       src.start(audioCtx.currentTime + DELAY); // whole clip, from 800ms to the end
     }
 
-    // ---- click where you clicked ----
+    // ---- bite where you clicked (edges only, chews inward) ----
     function cellFromEvent(e) {
-      const rect = layer.getBoundingClientRect();
+      const rect = canvas.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       const col = Math.min(COLS - 1, Math.max(0, Math.floor(x / (rect.width / COLS))));
       const row = Math.min(ROWS - 1, Math.max(0, Math.floor(y / (rect.height / ROWS))));
       return row * COLS + col;
     }
-    // give one square a random, irregular bite (blob shape, size, tilt, offset)
-    function markEaten(idx) {
-      const cell = cells[idx];
-      if (cell.classList.contains("eaten")) return;
-      cell.classList.add("eaten");
-      const blob = () => 35 + Math.floor(Math.random() * 55); // 35–90% radii
-      cell.style.borderRadius = `${blob()}% ${blob()}% ${blob()}% ${blob()}% / ${blob()}% ${blob()}% ${blob()}% ${blob()}%`;
-      cell.style.transform =
-        `translate(${(Math.random() * 14 - 7) | 0}px, ${(Math.random() * 14 - 7) | 0}px) ` +
-        `rotate(${(Math.random() * 40 - 20) | 0}deg) scale(${(0.8 + Math.random() * 0.35).toFixed(2)})`;
-      if (cells.every(c => c.classList.contains("eaten"))) refillBar();
-    }
     function crunchAt(e) {
-      crunches++;
-      $("crunch-count").textContent = crunches;
-      markEaten(cellFromEvent(e));
-      crunch();
+      const idx = cellFromEvent(e);
+      if (cells[idx]) return; // already chewed there
+      if (!biteable(idx)) {
+        showHint("can't reach the middle \u2014 start from a corner or the edges!");
+        return;
+      }
+      bite(idx);
     }
     bar.addEventListener("click", crunchAt);
     bar.addEventListener("keydown", e => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        // keyboard: eat a random uneaten square instead of the next one
-        const uneaten = cells.map((c, i) => c.classList.contains("eaten") ? -1 : i).filter(i => i >= 0);
-        const idx = uneaten.length ? uneaten[Math.floor(Math.random() * uneaten.length)] : 0;
-        markEaten(idx);
-        crunches++;
-        $("crunch-count").textContent = crunches;
-        if (cells.every(c => c.classList.contains("eaten"))) refillBar();
-        crunch();
+        // keyboard: pick a random legal bite spot
+        const open = [];
+        for (let i = 0; i < CELLS; i++) if (biteable(i)) open.push(i);
+        if (!open.length) return;
+        bite(open[Math.floor(Math.random() * open.length)]);
       }
     });
 
@@ -166,6 +248,7 @@
     $("btn-hungry-yes").addEventListener("click", () => {
       refillBar();
       show("click");
+      requestAnimationFrame(sizeCanvas);
     });
     $("btn-hungry-no").addEventListener("click", function firstNo() {
       if (this.dataset.confirm === "1") {
@@ -189,6 +272,7 @@
     $("btn-still-yes").addEventListener("click", () => {
       refillBar();
       show("click");
+      requestAnimationFrame(sizeCanvas);
     });
     $("btn-still-no").addEventListener("click", async () => {
       if (crunches > 0) {
